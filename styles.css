@@ -1,0 +1,69 @@
+.spellbook {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  height: 100%;
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+.spellbook input[type="search"] {
+  width: 100%;
+  font-size: var(--font-ui-medium);
+}
+.spellbook-controls,
+.spellbook-edition {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.spellbook select {
+  min-width: 0;
+  max-width: 100%;
+  flex: auto;
+}
+.spellbook-scroll {
+  overflow: auto;
+  flex: 1;
+}
+.spellbook table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+}
+.spellbook th {
+  position: sticky;
+  top: 0;
+  background: var(--background-primary);
+  color: var(--text-muted);
+}
+.spellbook td,
+.spellbook th {
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding: 6px 4px;
+  vertical-align: top;
+}
+.spellbook td:last-child,
+.spellbook th:last-child {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.spellbook summary {
+  cursor: pointer;
+}
+.spellbook-edition {
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+.is-mobile .spellbook :is(input, select, button, summary) {
+  min-height: 40px;
+}
+.is-mobile .spellbook summary {
+  padding-top: 8px;
+}
+.is-mobile .spellbook td:last-child {
+  padding-top: 14px;
+}

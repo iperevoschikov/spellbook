@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+test-vault/
+.obsidian/
+MTG/
+*.csv
+*.mtgbinder
+data.json
+*.log
+*.tmp
+.DS_Store
+*.tsbuildinfo
+.env*

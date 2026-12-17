@@ -1,0 +1,253 @@
+import {
+  FileView,
+  TFile,
+  Notice,
+  Plugin,
+  PluginSettingTab,
+  Setting,
+  normalizePath,
+  type WorkspaceLeaf,
+} from "obsidian";
+import { createRoot, type Root } from "react-dom/client";
+import { CollectionStore } from "../application/store";
+import { parseCollection } from "../infrastructure/csv";
+import { SearchView } from "../ui/SearchView";
+
+const viewType = "spellbook-search";
+const extension = "mtgbinder";
+const defaults = { root: "MTG", grouped: true };
+
+function directory(value: string) {
+  const path = value.trim().replaceAll("\\", "/");
+  if (
+    path
+      .split("/")
+      .some(
+        (part) =>
+          !part.trim() || part.startsWith(".") || /[:*?"<>|]/.test(part),
+      )
+  )
+    throw new Error("Enter a vault-relative folder such as MTG or Games/MTG.");
+  return normalizePath(path);
+}
+
+export default class Spellbook extends Plugin {
+  settings = defaults;
+  private stores = new Map<TFile, { store: CollectionStore; views: number }>();
+
+  defaultFile() {
+    const base = `${directory(this.settings.root)}/Collection`;
+    return (
+      this.app.vault.getFileByPath(`${base}.${extension}`) ??
+      this.app.vault.getFileByPath(`${base}.csv`)
+    );
+  }
+
+  defaultSnapshot() {
+    const file = this.defaultFile();
+    return file ? this.stores.get(file)?.store.snapshot() : undefined;
+  }
+
+  attach(file: TFile) {
+    let entry = this.stores.get(file);
+    if (!entry) {
+      entry = {
+        store: new CollectionStore(async () =>
+          parseCollection(await this.app.vault.read(file)),
+        ),
+        views: 0,
+      };
+      this.stores.set(file, entry);
+    }
+    entry.views++;
+    return entry.store;
+  }
+
+  detach(file: TFile) {
+    const entry = this.stores.get(file);
+    if (entry && --entry.views === 0) this.stores.delete(file);
+  }
+
+  async onload() {
+    const saved: Partial<typeof defaults> | null = await this.loadData();
+    this.settings = { ...defaults, ...saved };
+    this.registerView(viewType, (leaf) => new CollectionView(leaf, this));
+    try {
+      this.registerExtensions([extension], viewType);
+    } catch {
+      new Notice(
+        "Spellbook could not register .mtgbinder files. Use the file menu to open a collection in Spellbook.",
+      );
+    }
+    this.registerEvent(
+      this.app.workspace.on("file-menu", (menu, file) => {
+        if (
+          file instanceof TFile &&
+          file.extension.toLowerCase() === extension
+        ) {
+          menu.addItem((item) =>
+            item
+              .setTitle("Open in Spellbook")
+              .setIcon("book-open")
+              .onClick(() =>
+                this.openSearch(file).catch((error) => {
+                  new Notice(String(error));
+                }),
+              ),
+          );
+        }
+      }),
+    );
+    const open = () =>
+      this.openSearch().catch((error) => {
+        new Notice(String(error));
+      });
+    this.addCommand({
+      id: "search-collection",
+      name: "Search collection",
+      callback: open,
+    });
+    this.addRibbonIcon("book-open", "Search collection", open);
+    this.addCommand({
+      id: "reload-collection",
+      name: "Reload collection",
+      callback: async () => {
+        const file =
+          this.app.workspace.getActiveViewOfType(CollectionView)?.file ??
+          this.defaultFile();
+        const store = file && this.stores.get(file)?.store;
+        if (!store) return open();
+        await store.load(true);
+        const state = store.snapshot();
+        if (state.status === "ready")
+          new Notice(`Loaded ${state.collection.total} copies.`);
+        if (state.status === "error") new Notice(state.message);
+      },
+    });
+    this.addSettingTab(new Settings(this));
+  }
+
+  private async openSearch(file = this.defaultFile()) {
+    if (!file) {
+      new Notice(
+        `Missing ${this.settings.root}/Collection.mtgbinder. Choose a binder in Files or change the root directory in Spellbook settings.`,
+      );
+      return;
+    }
+    const workspace = this.app.workspace;
+    let leaf = workspace
+      .getLeavesOfType(viewType)
+      .find((candidate) => candidate.getViewState().state?.file === file.path);
+    if (!leaf) {
+      leaf = workspace.getLeaf("tab");
+      await leaf.setViewState({
+        type: viewType,
+        state: { file: file.path },
+        active: true,
+      });
+    }
+    await workspace.revealLeaf(leaf);
+    if (leaf.view instanceof CollectionView) leaf.view.focusSearch();
+  }
+}
+
+class CollectionView extends FileView {
+  private root?: Root;
+  private attached?: TFile;
+  constructor(
+    leaf: WorkspaceLeaf,
+    private plugin: Spellbook,
+  ) {
+    super(leaf);
+  }
+  getViewType() {
+    return viewType;
+  }
+  canAcceptExtension(value: string) {
+    return value.toLowerCase() === extension;
+  }
+  getIcon() {
+    return "book-open";
+  }
+  focusSearch() {
+    this.contentEl.querySelector("input")?.focus();
+  }
+  async onLoadFile(file: TFile) {
+    this.release();
+    this.attached = file;
+    const store = this.plugin.attach(file);
+    this.root = createRoot(this.contentEl);
+    this.root.render(
+      <SearchView
+        store={store}
+        initialGrouping={this.plugin.settings.grouped}
+      />,
+    );
+  }
+  private release() {
+    this.root?.unmount();
+    this.root = undefined;
+    if (this.attached) this.plugin.detach(this.attached);
+    this.attached = undefined;
+  }
+  async onUnloadFile() {
+    this.release();
+  }
+  async onClose() {
+    this.release();
+    await super.onClose();
+  }
+}
+
+class Settings extends PluginSettingTab {
+  constructor(private plugin: Spellbook) {
+    super(plugin.app, plugin);
+  }
+  display() {
+    const { containerEl, plugin } = this;
+    containerEl.empty();
+    let path = plugin.settings.root;
+    new Setting(containerEl)
+      .setName("Root directory")
+      .setDesc(
+        "Folder containing Collection.mtgbinder or a legacy Collection.csv. Open tabs stay linked to their files.",
+      )
+      .addText((field) =>
+        field.setValue(path).onChange((value) => {
+          path = value;
+        }),
+      )
+      .addButton((button) =>
+        button.setButtonText("Apply").onClick(async () => {
+          try {
+            const settings = { ...plugin.settings, root: directory(path) };
+            await plugin.saveData(settings);
+            plugin.settings = settings;
+            this.display();
+          } catch (error) {
+            new Notice(String(error));
+          }
+        }),
+      );
+    new Setting(containerEl)
+      .setName("Group by card")
+      .setDesc("Default for new search tabs.")
+      .addToggle((toggle) =>
+        toggle.setValue(plugin.settings.grouped).onChange(async (grouped) => {
+          const settings = { ...plugin.settings, grouped };
+          try {
+            await plugin.saveData(settings);
+            plugin.settings = settings;
+          } catch (error) {
+            toggle.setValue(plugin.settings.grouped);
+            new Notice(String(error));
+          }
+        }),
+      );
+    const state = plugin.defaultSnapshot();
+    if (state?.status === "ready")
+      containerEl.createEl("p", {
+        text: `${state.collection.byId.size} printings · ${state.collection.total} copies`,
+      });
+  }
+}
