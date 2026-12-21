@@ -19,6 +19,41 @@ const header = serializeCollection([]);
 const row =
   "00000000-0000-4000-8000-000000000001,00000000-0000-4000-8000-000000000002,THS,107,Thoughtseize,3,1,0";
 
+it("writes only binders, checks disk contents and flushes on close", async () => {
+  const file = { path: "Trades.mtgbinder", extension: "mtgbinder" } as TFile;
+  const legacy = { path: "Collection.csv", extension: "csv" } as TFile;
+  let disk = header + row + "\n";
+  const process = vi.fn(
+    async (target: TFile, update: (value: string) => string) => {
+      expect(target).toBe(file);
+      disk = update(disk);
+      return disk;
+    },
+  );
+  const app = { vault: { read: async () => disk, process } } as unknown as App;
+  const plugin = new Spellbook(app, {} as PluginManifest);
+  expect(plugin.attach(legacy).editable).toBe(false);
+  const store = plugin.attach(file);
+  await store.load();
+  const id = parseCollection(disk)[0]!.scryfallId;
+  store.setQuantity(id, "foil", 2);
+  store.undo();
+  await store.flush();
+  expect(process).not.toHaveBeenCalled();
+  store.setQuantity(id, "foil", 2);
+  disk = header;
+  await store.flush();
+  expect(disk).toBe(header);
+  expect(store.snapshot()).toMatchObject({
+    pending: true,
+    saveError: expect.stringContaining("changed on disk"),
+  });
+  disk = header + row + "\n";
+  await plugin.detach(file);
+  expect(parseCollection(disk)[0]?.foil).toBe(2);
+  expect(store.pending).toBe(false);
+});
+
 it("detects the collection header including BOM, CRLF and quoted fields", () => {
   expect(
     parseCollection(

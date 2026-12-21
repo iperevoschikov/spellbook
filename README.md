@@ -1,8 +1,8 @@
 # Spellbook
 
-Search a physical Magic: The Gathering collection in Obsidian, offline. Version
-0.1.0 reads UTF-8 CSV collections. No Scryfall download, account or network is needed.
-Editing, TopDecked imports and decks are on the [roadmap](ROADMAP.md).
+Search a physical Magic: The Gathering collection and edit quantities offline
+in Obsidian. Version 0.2.0 works without a Scryfall download, account or network.
+Adding new printings, TopDecked imports and decks are on the [roadmap](ROADMAP.md).
 
 ## Try it in an isolated vault
 
@@ -29,6 +29,34 @@ demo, move the old test vault aside first.
    1 foil. Try `is:etched`, reverse the quantity sort and page through results.
 6. Try `qty=-1` and `f:pioneer` to check error messages. Clear the query,
    run **Spellbook: Reload collection** and verify that results return.
+7. Open the synthetic `Trades.mtgbinder`. Expand Thoughtseize, choose **Edit**
+   on THS #107 and increase Regular from 3 to 4. Expect 5 total. Wait for
+   **Saved**, reopen the file and verify the count. Enter 0 for Regular and
+   Foil. The row disappears. Use **Undo** twice to restore it, then set
+   Regular back to 3. Repeat in individual printing mode.
+
+## Editing an existing printing
+
+Select **Edit** beside a printing in either search mode. Use **−** / **+**
+or type a nonnegative integer for Regular, Foil or Etched. Enter or leaving
+the field applies the value. Escape cancels the draft. **Done** collapses
+the controls. All three finishes are editable; availability checks need a
+future catalog. Setting all counts to zero removes that printing.
+
+Use **Undo** or Cmd/Ctrl+Z inside the view to revert up to 100 changes,
+including deletions. Text inputs keep their own keyboard undo. History is
+shared across tabs for the same binder and clears on reload or last close.
+New printings cannot yet be added, so undo an accidental deletion before
+closing the binder.
+
+Edits update totals immediately. The plugin saves after 500 ms of inactivity
+and flushes pending edits on close. Wait for **Saved** before quitting or
+running Git operations. After a pull, use **Spellbook: Reload collection**.
+If the file changed on disk, the plugin refuses to overwrite it. Keep the
+tab open, review the external version, then restore the expected file and
+choose **Retry save**, or undo the local changes and reload. Unsaved changes
+live only in memory. Manage backups and commits separately; `test-vault/`
+is ignored by this source repository.
 
 ## Open a binder from Files
 
@@ -41,7 +69,7 @@ Changing the default folder leaves existing tabs attached to their files.
 Spellbook registers only `.mtgbinder`. Other CSV handlers are unaffected.
 If another plugin owns `.mtgbinder`, use **Open in Spellbook** from the file menu.
 The search command falls back to `Collection.csv` if `Collection.mtgbinder`
-is absent. Rename a compatible CSV to `.mtgbinder` to open it by clicking.
+is absent. Legacy CSVs are read-only. Rename a compatible CSV to `.mtgbinder` to edit it.
 No data conversion is required.
 
 ### Upgrading from the original test build
@@ -78,12 +106,6 @@ containing filter punctuation, e.g. `"Fire: Ice"`. Filters are combined with AND
 Finish filters select printings with that finish; the quantity counts **all**
 copies of those printings. Grouped results use Oracle ID. Set and collector
 number sorts use the first matching printing in collection order for a group.
-
-After an external edit or sync, run **Spellbook: Reload collection** in the
-relevant tab. Outside Spellbook this targets the default collection. Automatic
-change detection is planned for milestone 2. Avoid concurrent edits on
-different devices: file sync may produce conflicts. Keep backups. Spellbook
-does not write collection data in this release.
 
 ## Development
 

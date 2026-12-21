@@ -66,3 +66,50 @@ export function indexCollection(rows: readonly Printing[]) {
 }
 
 export type Collection = ReturnType<typeof indexCollection>;
+
+export type Finish = "nonfoil" | "foil" | "etched";
+
+export function withQuantity(
+  p: Printing,
+  finish: Finish,
+  count: number,
+): Printing {
+  if (!Number.isSafeInteger(count) || count < 0)
+    throw new Error("Enter a nonnegative whole number.");
+  return { ...p, [finish]: count };
+}
+
+// Keep existing result snapshots intact while updating the affected buckets.
+export function replacePrinting(
+  collection: Collection,
+  next: Printing,
+): Collection {
+  const id = next.scryfallId;
+  const old = collection.byId.get(id);
+  const count = copies(next);
+  const total = collection.total - (old ? copies(old) : 0) + count;
+  if (!Number.isSafeInteger(total))
+    throw new Error("Collection total exceeds the safe integer range.");
+  // Undoing a deletion must also restore the original printing order.
+  if (!old) return indexCollection([...collection.byId.values(), next]);
+  const byId = new Map(collection.byId);
+  if (count) byId.set(id, next);
+  else byId.delete(id);
+  function update(index: Map<string, Printing[]>, key: string) {
+    const updated = new Map(index);
+    const rows = index.get(key)!;
+    const bucket = count
+      ? rows.map((p) => (p.scryfallId === id ? next : p))
+      : rows.filter((p) => p.scryfallId !== id);
+    if (bucket.length) updated.set(key, bucket);
+    else updated.delete(key);
+    return updated;
+  }
+  return {
+    byId,
+    total,
+    byName: update(collection.byName, normalize(next.name)),
+    byOracle: update(collection.byOracle, next.oracleId),
+    bySet: update(collection.bySet, next.set),
+  };
+}

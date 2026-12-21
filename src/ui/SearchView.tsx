@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -8,29 +9,19 @@ import {
 import { search, type Sort } from "../application/search";
 import type { CollectionStore } from "../application/store";
 import type { Printing } from "../domain/collection";
+import { Edition } from "./Edition";
 
 const pageSize = 50;
 
-function Edition({ printing: p }: { printing: Printing }) {
-  return (
-    <div className="spellbook-edition">
-      <strong>
-        {p.set} #{p.collectorNumber}
-      </strong>
-      <span>
-        {[
-          p.nonfoil && `${p.nonfoil} regular`,
-          p.foil && `${p.foil} foil`,
-          p.etched && `${p.etched} etched`,
-        ]
-          .filter(Boolean)
-          .join(", ")}
-      </span>
-    </div>
-  );
-}
-
-function Card({ name, rows }: { name: string; rows: Printing[] }) {
+function Card({
+  name,
+  rows,
+  store,
+}: {
+  name: string;
+  rows: Printing[];
+  store: CollectionStore;
+}) {
   const [open, setOpen] = useState(false);
   const [limit, setLimit] = useState(pageSize);
   return (
@@ -39,7 +30,9 @@ function Card({ name, rows }: { name: string; rows: Printing[] }) {
       {open &&
         rows
           .slice(0, limit)
-          .map((p) => <Edition key={p.scryfallId} printing={p} />)}
+          .map((p) => (
+            <Edition key={p.scryfallId} printing={p} store={store} />
+          ))}
       {open && rows.length > limit && (
         <button onClick={() => setLimit(limit + pageSize)}>
           More printings
@@ -63,28 +56,70 @@ export function SearchView({
   const [descending, setDescending] = useState(false);
   const [page, setPage] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const lastFocus = useRef<HTMLElement | null>(null);
+  const collection = state.status === "ready" ? state.collection : undefined;
+  useLayoutEffect(() => {
+    // Removing the focused printing should leave keyboard undo available.
+    const root = section.current;
+    if (
+      root &&
+      lastFocus.current &&
+      (!lastFocus.current.isConnected ||
+        lastFocus.current.matches(":disabled")) &&
+      root.ownerDocument.activeElement === root.ownerDocument.body
+    )
+      root.focus({ preventScroll: true });
+  }, [collection]);
   useEffect(() => {
     void store.load();
   }, [store]);
   const result = useMemo(() => {
-    if (state.status !== "ready") return null;
+    if (!collection) return null;
     try {
-      return search(state.collection, query, grouped, sort, descending);
+      return search(collection, query, grouped, sort, descending);
     } catch (error) {
       return String(error);
     }
-  }, [state, query, grouped, sort, descending]);
+  }, [collection, query, grouped, sort, descending]);
   const rows = Array.isArray(result) ? result : [];
   const pages = Math.ceil(rows.length / pageSize);
   useEffect(() => {
     setPage(0);
-  }, [result]);
+  }, [query, grouped, sort, descending]);
   useEffect(() => {
-    scroll.current?.scrollTo(0, 0);
-  }, [result, page]);
+    if (collection && page >= pages) setPage(Math.max(0, pages - 1));
+  }, [collection, page, pages]);
+  useEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 0;
+  }, [query, grouped, sort, descending, page]);
 
   return (
-    <section className="spellbook">
+    <section
+      className="spellbook"
+      tabIndex={-1}
+      ref={section}
+      onFocus={(event) => {
+        lastFocus.current = event.target;
+      }}
+      onKeyDown={(event) => {
+        if (
+          state.status !== "ready" ||
+          !state.canUndo ||
+          (event.key.toLowerCase() !== "z" && event.code !== "KeyZ") ||
+          !(event.ctrlKey || event.metaKey) ||
+          event.shiftKey ||
+          event.altKey ||
+          (event.target as HTMLElement).closest(
+            "input,textarea,[contenteditable=true]",
+          )
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        store.undo();
+      }}
+    >
       <input
         type="search"
         autoFocus
@@ -119,23 +154,50 @@ export function SearchView({
           {descending ? "↓" : "↑"}
         </button>
       </div>
-      <div role="status">
-        {(state.status === "idle" || state.status === "loading") &&
-          "Loading collection…"}
-        {state.status === "error" && (
-          <>
-            {state.message}{" "}
-            <button onClick={() => void store.load(true)}>Retry</button>
-          </>
-        )}
-        {typeof result === "string" && result}
-        {Array.isArray(result) &&
-          (rows.length
-            ? `${rows.length} ${grouped ? "cards" : "printings"}`
-            : state.status === "ready" && !state.collection.total
-              ? "Collection is empty."
-              : "No matches. Try a shorter name or remove a filter.")}
+      <div className="spellbook-controls">
+        <div role="status">
+          {(state.status === "idle" || state.status === "loading") &&
+            "Loading collection…"}
+          {state.status === "error" && (
+            <>
+              {state.message}{" "}
+              <button onClick={() => void store.load(true)}>Retry</button>
+            </>
+          )}
+          {typeof result === "string" && result}
+          {Array.isArray(result) &&
+            (rows.length
+              ? `${rows.length} ${grouped ? "cards" : "printings"}`
+              : state.status === "ready" && !state.collection.total
+                ? "Collection is empty."
+                : "No matches. Try a shorter name or remove a filter.")}
+        </div>
+        {state.status === "ready" &&
+          (store.editable ? (
+            <>
+              <span>
+                {state.saveError
+                  ? "Unsaved changes"
+                  : state.pending
+                    ? "Saving…"
+                    : state.pending === false
+                      ? "Saved"
+                      : ""}
+              </span>
+              <button disabled={!state.canUndo} onClick={() => store.undo()}>
+                Undo
+              </button>
+            </>
+          ) : (
+            <span>Read-only CSV</span>
+          ))}
       </div>
+      {state.status === "ready" && state.saveError && (
+        <div role="alert">
+          {state.saveError}{" "}
+          <button onClick={() => void store.flush()}>Retry save</button>
+        </div>
+      )}
       <div className="spellbook-scroll" ref={scroll}>
         {rows.length > 0 && (
           <table>
@@ -152,11 +214,15 @@ export function SearchView({
                   <tr key={grouped ? first.oracleId : first.scryfallId}>
                     <td>
                       {grouped ? (
-                        <Card name={first.name} rows={printings} />
+                        <Card
+                          name={first.name}
+                          rows={printings}
+                          store={store}
+                        />
                       ) : (
                         <>
                           {first.name}
-                          <Edition printing={first} />
+                          <Edition printing={first} store={store} />
                         </>
                       )}
                     </td>

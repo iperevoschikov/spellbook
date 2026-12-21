@@ -23,8 +23,9 @@ range, including totals. A header alone represents an empty collection.
 The reader skips empty lines and rejects invalid records, duplicates and
 all-zero rows with an error. Correct the source and retry; no partial collection
 is shown. The serializer omits all-zero rows, orders by set, natural collector
-number and printing UUID, and emits LF with a final newline. The current plugin
-only uses serialization in development tools and tests.
+number and printing UUID, and emits LF with a final newline. Quantity edits
+rewrite the binder in this canonical format. The legacy `.csv` fallback is
+read-only. A deleted printing can be restored with Undo while the binder is open.
 
 Do not add prices, totals, card attributes or deck usage to this file.
 Obsidian stores plugin preferences separately in the plugin's `data.json`.

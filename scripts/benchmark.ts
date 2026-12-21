@@ -1,6 +1,10 @@
 import { fixture } from "./fixture";
 import { aggregate, search } from "../src/application/search";
-import { indexCollection } from "../src/domain/collection";
+import {
+  indexCollection,
+  replacePrinting,
+  withQuantity,
+} from "../src/domain/collection";
 import {
   parseCollection,
   serializeCollection,
@@ -26,6 +30,9 @@ console.log(
 measure("Parse", () => parseCollection(csv));
 measure("Serialize", () => serializeCollection(rows));
 measure("Index", () => indexCollection(rows));
+measure("Edit quantity", () =>
+  replacePrinting(collection, withQuantity(rows[0]!, "foil", 3)),
+);
 measure("Name", () => search(collection, "dragon"));
 measure("Combined", () => search(collection, "dragon is:foil qty>=2"));
 measure("All printings", () => search(collection, "", false));

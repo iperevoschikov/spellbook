@@ -58,6 +58,39 @@
   color: var(--text-muted);
   padding: 4px 0;
 }
+.spellbook-finishes {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--text-normal);
+}
+.spellbook-quantity {
+  flex: 1;
+  min-width: min(100%, 8rem);
+}
+.spellbook-quantity > div {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.spellbook-quantity button {
+  padding: 0;
+  min-width: 32px;
+}
+.spellbook-quantity input[type="text"] {
+  width: 4em;
+  min-width: 0;
+  flex: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.spellbook [role="alert"] {
+  color: var(--text-error);
+}
+.is-mobile .spellbook-quantity button {
+  min-width: 40px;
+}
 .is-mobile .spellbook :is(input, select, button, summary) {
   min-height: 40px;
 }

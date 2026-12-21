@@ -10,7 +10,7 @@ import {
 } from "obsidian";
 import { createRoot, type Root } from "react-dom/client";
 import { CollectionStore } from "../application/store";
-import { parseCollection } from "../infrastructure/csv";
+import { parseCollection, serializeCollection } from "../infrastructure/csv";
 import { SearchView } from "../ui/SearchView";
 
 const viewType = "spellbook-search";
@@ -51,10 +51,35 @@ export default class Spellbook extends Plugin {
   attach(file: TFile) {
     let entry = this.stores.get(file);
     if (!entry) {
+      const { vault } = this.app;
+      let original: string;
+      let readVersion = 0;
+      const store = new CollectionStore(
+        async () => {
+          const version = ++readVersion;
+          const text = await vault.read(file);
+          if (version === readVersion) original = text;
+          return parseCollection(text);
+        },
+        file.extension?.toLowerCase() === extension
+          ? async (rows) => {
+              const text = serializeCollection(rows);
+              if (text === original) return;
+              if (file.extension.toLowerCase() !== extension)
+                throw new Error("File extension changed. Save cancelled.");
+              await vault.process(file, (current) => {
+                if (current !== original)
+                  throw new Error(
+                    "File changed on disk. Undo your edits and reload, or restore the original file and retry.",
+                  );
+                return text;
+              });
+              original = text;
+            }
+          : undefined,
+      );
       entry = {
-        store: new CollectionStore(async () =>
-          parseCollection(await this.app.vault.read(file)),
-        ),
+        store,
         views: 0,
       };
       this.stores.set(file, entry);
@@ -63,9 +88,23 @@ export default class Spellbook extends Plugin {
     return entry.store;
   }
 
-  detach(file: TFile) {
+  async detach(file: TFile) {
     const entry = this.stores.get(file);
-    if (entry && --entry.views === 0) this.stores.delete(file);
+    if (!entry) return;
+    entry.views--;
+    if (entry.store.pending) await entry.store.flush();
+    if (entry.views === 0 && this.stores.get(file) === entry) {
+      if (entry.store.pending)
+        new Notice(
+          `Unsaved edits in ${file.path}. Reopen the binder and retry before quitting.`,
+          0,
+        );
+      else this.stores.delete(file);
+    }
+  }
+
+  onunload() {
+    for (const { store } of this.stores.values()) void store.flush();
   }
 
   async onload() {
@@ -120,7 +159,9 @@ export default class Spellbook extends Plugin {
         await store.load(true);
         const state = store.snapshot();
         if (state.status === "ready")
-          new Notice(`Loaded ${state.collection.total} copies.`);
+          new Notice(
+            state.saveError ?? `Loaded ${state.collection.total} copies.`,
+          );
         if (state.status === "error") new Notice(state.message);
       },
     });
@@ -173,7 +214,7 @@ class CollectionView extends FileView {
     this.contentEl.querySelector("input")?.focus();
   }
   async onLoadFile(file: TFile) {
-    this.release();
+    await this.release();
     this.attached = file;
     const store = this.plugin.attach(file);
     this.root = createRoot(this.contentEl);
@@ -184,17 +225,21 @@ class CollectionView extends FileView {
       />,
     );
   }
-  private release() {
+  private async release() {
+    const file = this.attached;
+    this.attached = undefined;
+    this.contentEl
+      .querySelector<HTMLInputElement>(".spellbook-quantity input:focus")
+      ?.blur();
     this.root?.unmount();
     this.root = undefined;
-    if (this.attached) this.plugin.detach(this.attached);
-    this.attached = undefined;
+    if (file) await this.plugin.detach(file);
   }
   async onUnloadFile() {
-    this.release();
+    await this.release();
   }
   async onClose() {
-    this.release();
+    await this.release();
     await super.onClose();
   }
 }
