@@ -1,3 +1,26 @@
+.spellbook-import {
+  display: grid;
+  gap: 12px;
+}
+.spellbook-import :is(textarea, input) {
+  width: 100%;
+  margin-top: 4px;
+}
+.spellbook-import textarea,
+.spellbook-import pre {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  max-height: 28vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.spellbook-import pre {
+  margin: 0;
+  background: var(--background-secondary);
+  padding: 10px;
+  user-select: text;
+}
 .spellbook {
   display: flex;
   flex-direction: column;
@@ -421,4 +444,109 @@
 }
 .is-mobile .spellbook-gallery {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr));
+}
+.spellbook.spellbook-deck,
+.spellbook-deck .spellbook-media-root {
+  height: auto;
+  display: block;
+}
+.spellbook-deck {
+  container-type: inline-size;
+  line-height: 1.4;
+  margin-block: 12px;
+}
+.spellbook-deck .spellbook-controls {
+  justify-content: flex-start;
+}
+.spellbook-deck .spellbook-controls select {
+  flex: none;
+}
+.spellbook-deck :is([role="status"], .spellbook-catalog) {
+  color: var(--text-muted);
+}
+.spellbook-deck table {
+  --spellbook-thumb-width: 76px;
+  --spellbook-thumb-height: 55px;
+  margin: 0 0 14px;
+  font-size: inherit;
+}
+.spellbook-deck table :is(td, th) {
+  border: none;
+  border-bottom: 1px solid var(--background-modifier-border);
+  padding: 6px;
+  text-align: left;
+  position: static;
+}
+.spellbook-deck table :is(td, th):not(:first-child) {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.spellbook-deck-card {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.spellbook-deck-card > :is(details, span) {
+  flex: 1 1 90px;
+  min-width: 0;
+}
+.spellbook-deck summary {
+  cursor: pointer;
+  color: var(--text-normal);
+}
+.spellbook-deck details > div {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.spellbook-deck [data-stock="complete"] {
+  --stock: var(--color-green);
+}
+.spellbook-deck [data-stock="partial"] {
+  --stock: var(--color-yellow);
+}
+.spellbook-deck [data-stock="absent"] {
+  --stock: var(--color-red);
+}
+.spellbook-deck tr[data-stock] td:first-child {
+  box-shadow: inset 3px 0 var(--stock, transparent);
+  padding-left: 10px;
+}
+.spellbook-deck .spellbook-short {
+  color: var(--stock, var(--text-muted));
+  font-weight: 600;
+}
+.spellbook-deck
+  [data-stock="absent"]
+  :is(.spellbook-thumb, .spellbook-tile-art) {
+  opacity: 0.6;
+}
+.spellbook-deck-art {
+  position: relative;
+  margin-bottom: 6px;
+}
+.spellbook-deck-art strong {
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+  background: var(--background-primary);
+  color: var(--stock, var(--text-normal));
+  border: 2px solid currentColor;
+  border-radius: var(--radius-m);
+  padding: 2px 6px;
+  pointer-events: none;
+}
+@container (max-width: 500px) {
+  .spellbook-deck .spellbook-gallery {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 125px), 1fr));
+  }
+  .spellbook-deck table :is(td, th):not(:first-child) {
+    padding: 4px 3px;
+    font-size: var(--font-ui-smaller);
+  }
+  .spellbook-deck .spellbook-deck-card {
+    gap: 4px;
+  }
 }

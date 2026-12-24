@@ -247,14 +247,20 @@ export function MediaProvider({
   );
 }
 
-export function CardName({ printing: p }: { printing: Printing }) {
+export function CardName({
+  printing: p,
+  label,
+}: {
+  printing: Printing;
+  label?: string;
+}) {
   const media = useContext(Context);
   return (
     <span
       onMouseEnter={(e) => media?.preview(e.currentTarget, p)}
       onMouseLeave={media?.hide}
     >
-      {p.name}
+      {label ?? p.name}
     </span>
   );
 }

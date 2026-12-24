@@ -6,9 +6,73 @@ import { CollectionStore } from "../src/application/store";
 import { parseQuery } from "../src/application/query";
 import { SearchBox } from "../src/ui/SearchBox";
 import { SearchView } from "../src/ui/SearchView";
+import { DeckView } from "../src/ui/DeckView";
 import { Catalog } from "../src/application/catalog";
 import { sample } from "../scripts/sample";
 import type { CatalogCard } from "../src/domain/catalog";
+
+it("defaults decks to Table, copies shortages and updates filtered rows on edits", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const store = new CollectionStore(async () => sample, vi.fn());
+  const catalog = new Catalog(
+    {
+      current: async () => undefined,
+      searchIndex: vi.fn(),
+      lookup: vi.fn(),
+      install: vi.fn(),
+      clear: vi.fn(),
+      close: vi.fn(),
+    },
+    { latest: vi.fn(), download: vi.fn() },
+  );
+  const writeText = vi.fn();
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText },
+    configurable: true,
+  });
+  const click = async (text: string) =>
+    act(async () =>
+      Array.from(host.querySelectorAll("button"))
+        .find((b) => b.textContent === text)!
+        .click(),
+    );
+  try {
+    await catalog.init();
+    await act(async () =>
+      root.render(
+        <DeckView
+          source={"4 Thoughtseize\nSideboard\n3 Thoughtseize"}
+          store={store}
+          catalog={catalog}
+        />,
+      ),
+    );
+    expect(host.querySelectorAll("table")).toHaveLength(2);
+    expect(host.textContent).toContain("7 cards · 1 missing");
+    expect(host.textContent).not.toContain("%");
+    await click("Copy missing");
+    expect(writeText).toHaveBeenCalledWith("1 Thoughtseize");
+    await click("Show missing");
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
+    await act(async () => {
+      store.setEditing(true);
+      store.setQuantity(sample[1]!, "etched", 1);
+    });
+    expect(host.textContent).toContain("7 cards · 0 missing");
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(0);
+    await act(async () => store.undo());
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
+  } finally {
+    await act(async () => root.unmount());
+    await store.flush();
+    catalog.close();
+    host.remove();
+    Reflect.deleteProperty(navigator, "clipboard");
+    vi.unstubAllGlobals();
+  }
+});
 
 it("shows valid search examples and appends a collector number to the query", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

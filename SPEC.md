@@ -627,7 +627,7 @@ Sideboard
 - Визуальный индикатор наличия.
 - Mainboard и Sideboard отдельно.
 - Общее количество карт.
-- Процент собранности колоды.
+- Default to Table, with an optional Gallery and counts of missing copies.
 
 Пример:
 
@@ -663,6 +663,10 @@ Sideboard
 Команда:
 
 Spellbook: Import deck
+
+The primary paste format starts with `About` and `Name <deck title>`,
+followed by `Deck` and optional `Sideboard` sections. Prefill the editable
+title and combine duplicate names independently within each section.
 
 Поддержать вставку деклиста из буфера обмена
 или текстового поля.
@@ -756,7 +760,6 @@ available = min(required, owned)
 
 missing = max(0, required - owned)
 
-completion = sum(available) / sum(required) * 100
 ```
 
 Один физический экземпляр нельзя дважды учитывать
@@ -783,10 +786,10 @@ Spellbook: Browse decks
 
 Отобразить список:
 
-| Deck             | Format  | Owned | Missing | Progress |
-| ---------------- | ------- | ----- | ------- | -------- |
-| Golgari Midrange | Pioneer | 72/75 | 3       | 96%      |
-| Izzet Phoenix    | Pioneer | 75/75 | 0       | 100%     |
+| Deck             | Format  | Owned | Missing |
+| ---------------- | ------- | ----- | ------- |
+| Golgari Midrange | Pioneer | 72/75 | 3       |
+| Izzet Phoenix    | Pioneer | 75/75 | 0       |
 
 Поддержать:
 
@@ -1047,7 +1050,7 @@ Spellbook: Import TopDecked collection
 - Сопоставление разных изданий одной карты.
 - Расчёт недостающих карт.
 - Объединение Mainboard и Sideboard.
-- Расчёт процента собранности.
+- Count missing copies across both boards.
 - Объединение списков покупок.
 - Обработку неизвестных карт.
 

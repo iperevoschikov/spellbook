@@ -1,11 +1,11 @@
 # Spellbook
 
 Search a physical Magic: The Gathering collection and edit quantities offline
-in Obsidian. Spellbook 0.4.1 shows each finish separately in **Table**
+in Obsidian. Spellbook 0.5.1 shows each finish separately in **Table**
 and **Gallery**. Use the lock to switch between reading and editing a binder.
 Basic search and editing work without an account, download or network.
 Unlock a binder and search the local Scryfall catalog to add new printings.
-TopDecked imports and decks are on the [roadmap](ROADMAP.md).
+Use **Spellbook: Import deck** to save a pasted decklist as a Markdown note.
 
 ## Try it in an isolated vault
 
@@ -37,6 +37,57 @@ demo, move the old test vault aside first.
    **Saved**, reopen the file, verify the count and unlock. Enter 0 for Regular and
    Foil. Each row disappears at zero. Use **Undo** twice to restore both, then set
    Regular back to 3. Repeat in Gallery.
+
+## Import a deck
+
+Open the command palette, run **Spellbook: Import deck** and paste the list:
+
+```text
+About
+Name Test Deck
+
+Deck
+4 Plains
+2 Seam Rip
+3 Plains
+
+Sideboard
+2 Seam Rip
+1 Spell Pierce
+1 Spell Pierce
+```
+
+Check that the preview shows 9 main and 4 sideboard cards. It should include
+7 Plains, 2 Spell Pierce and 2 Seam Rip in each board. Edit the name or
+format (default Pioneer), then choose **Create note**. Check that
+`MTG/Decks/Test Deck.md` opens in a new tab with an editable `mtg-deck`
+block. The folder follows the configured root. Repeat the import to verify
+that a name collision leaves the original note intact. Try a malformed
+line and confirm that saving is blocked until you fix it.
+
+Plain lists and Arena printing suffixes are supported. Without section
+headings, a blank line starts the sideboard. Names are preserved without
+checking the catalog. Import works offline and leaves the binder untouched.
+
+## Check a deck against your collection
+
+Open an imported note in Reading view. Existing `mtg-deck` blocks work
+without reimport. **Table** opens first; switch to **Gallery** for cards
+with counts over the artwork. Both use the catalog and image preferences
+from **Settings → Spellbook**. Click the artwork for details or expand
+an owned card's name to see its total and printings.
+
+**Have** counts copies assigned to the row from the default binder.
+All finishes and editions count together. Green means complete, yellow
+means partial and red means no copies left for this row. **Show missing**
+filters both boards. **Copy missing** combines shortages across boards;
+**Copy decklist** includes both boards even when filtered.
+
+In an isolated vault, try the example above with three Seam Rip in the
+default binder. Expect two assigned to the mainboard and one to the
+sideboard. Add a fourth copy in another tab and check that the shortage
+disappears immediately. Undo and check both layouts again. Verify on
+desktop and iPhone that editing the source still shows plain Markdown.
 
 ## Card images, details and gallery
 
@@ -155,7 +206,7 @@ Root directory** and press **Apply**. This changes the lookup path only.
 Assign shortcuts under **Settings → Hotkeys**.
 
 To upgrade, replace the same three files and reload the plugin. Keep
-`data.json` and your binders. Version 0.4.1 reads existing binders and
+`data.json` and your binders. Version 0.5.1 reads existing binders and
 catalogs without migration. The old grouping preference is ignored.
 
 For iPhone, prepare a separate vault in the Obsidian iCloud Drive folder on

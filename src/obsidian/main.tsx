@@ -1,5 +1,6 @@
 import {
   FileView,
+  MarkdownRenderChild,
   TFile,
   Notice,
   Plugin,
@@ -17,6 +18,8 @@ import { Catalog } from "../application/catalog";
 import { LocalCatalog } from "../infrastructure/catalog-cache";
 import * as scryfall from "../infrastructure/scryfall";
 import { CatalogPanel } from "../ui/CatalogPanel";
+import { ImportDeck } from "./import-deck";
+import { DeckView } from "../ui/DeckView";
 
 const viewType = "spellbook-search";
 const extension = "mtgbinder";
@@ -148,6 +151,27 @@ export default class Spellbook extends Plugin {
       images: saved?.images === true,
     };
     this.catalog.setImages(this.settings.images === true);
+    this.registerMarkdownCodeBlockProcessor("mtg-deck", (source, el, ctx) => {
+      const child = new MarkdownRenderChild(el);
+      const file = this.defaultFile();
+      const store = file ? this.attach(file) : undefined;
+      const root = createRoot(el);
+      child.register(() => {
+        root.unmount();
+        if (file) void this.detach(file);
+      });
+      ctx.addChild(child);
+      void this.useCatalog();
+      root.render(
+        <DeckView source={source} store={store} catalog={this.catalog} />,
+      );
+    });
+    this.addCommand({
+      id: "import-deck",
+      name: "Import deck",
+      callback: () =>
+        new ImportDeck(this.app, directory(this.settings.root)).open(),
+    });
     this.addCommand({
       id: "refresh-card-catalog",
       name: "Refresh card catalog",

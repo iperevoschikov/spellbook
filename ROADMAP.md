@@ -27,9 +27,16 @@
 - [x] Share query parsing and result rendering, and benchmark owned searches against a prepared catalog.
 - [x] Add offline search syntax help with collector number examples and insertion.
 
+## 3. Decks — in progress
+
+- [x] Import a pasted decklist with About / Name, preview totals and save a Markdown note.
+- [x] Render `mtg-deck` in Table and Gallery, compare both boards and copy full or missing lists.
+- [x] Benchmark collection matching across 200 decks.
+- [ ] Check the deck workflow in Obsidian desktop and on iPhone.
+- [ ] Browse deck notes.
+
 ## Later milestones
 
-3. Decks: parsing, import, rendering, comparison, browsing and deck benchmarks.
 4. Shopping list, mobile tuning and final documentation.
 
 ## Backlog

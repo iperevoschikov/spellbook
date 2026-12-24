@@ -1,6 +1,8 @@
 import { fixture } from "./fixture";
 import type { CatalogEntry } from "../src/domain/catalog";
 import { search } from "../src/application/search";
+import { parseDeck } from "../src/application/deck";
+import { compareDeck } from "../src/application/compare-deck";
 import {
   indexCollection,
   replacePrinting,
@@ -31,6 +33,26 @@ console.log(
 measure("Parse", () => parseCollection(csv));
 measure("Serialize", () => serializeCollection(rows));
 measure("Index", () => indexCollection(rows));
+const deck = [
+  "About",
+  "Name Fixture",
+  "Deck",
+  ...rows.slice(0, 60).map((p) => `1 ${p.name}`),
+  "Sideboard",
+  ...rows.slice(60, 75).map((p) => `1 ${p.name}`),
+].join("\n");
+measure("Parse 60 + 15 deck", () => parseDeck(deck));
+const decks = Array.from({ length: 200 }, (_, i) =>
+  parseDeck(
+    rows
+      .slice(i * 75, i * 75 + 75)
+      .map((p, j) => `${j === 60 ? "Sideboard\n" : ""}1 ${p.name}`)
+      .join("\n"),
+  ),
+);
+measure("Compare 200 decks", () =>
+  decks.map((d) => compareDeck(d, collection)),
+);
 measure("Edit quantity", () =>
   replacePrinting(collection, withQuantity(rows[0]!, "foil", 3)),
 );

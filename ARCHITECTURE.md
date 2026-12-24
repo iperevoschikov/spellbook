@@ -94,6 +94,21 @@ A separate run with V8 old space limited to 96 MB completed in 4.77 s
 The importer may still be heavy on phones. Obsidian and iPhone performance
 remain unverified. No catalog data is bundled with the plugin.
 
+## Deck import
+
+`parseDeck` preserves first-seen spelling and order in separate maps for
+the main deck and sideboard. Explicit section headings take precedence over
+blank lines. The import modal previews the normalized list before creating
+a new Markdown note through `Vault.create`. It needs no binder or network
+access. The parser validates row syntax and counts, not card legality.
+
+Each rendered `mtg-deck` block subscribes to the default binder's shared
+store until Obsidian unloads its Markdown render child. A name index per
+catalog generation resolves card and face names. Binder name and face
+indexes also work offline without the catalog. Comparison allocates copies
+by Oracle ID in mainboard then sideboard order, independently for each deck.
+Each board renders up to 50 rows per page. No counts are written to the note.
+
 ## Benchmark
 
 `npm run benchmark`: deterministic 30,000 Scryfall IDs / 10,000 Oracle IDs / 41,765 finish results,
@@ -102,15 +117,17 @@ Times exclude Vault I/O and React rendering.
 
 | Operation | Median (ms) | Max (ms) |
 | --- | ---: | ---: |
-| CSV parse | 35.03 | 67.01 |
-| CSV serialize | 40.67 | 49.56 |
-| Index including sort | 17.71 | 23.05 |
-| Edit quantity and update indexes | 2.52 | 3.25 |
-| `dragon` | 1.21 | 2.14 |
-| `dragon is:foil qty>=2` (no matches) | 0.39 | 0.56 |
-| All printings by name | 12.72 | 13.35 |
-| All printings by quantity | 15.54 | 16.83 |
-| Owned `s:x001 r:rare t:creature` | 0.10 | 0.19 |
+| CSV parse | 27.13 | 35.34 |
+| CSV serialize | 42.18 | 47.89 |
+| Index including sort | 19.16 | 21.12 |
+| Parse one synthetic deck (60 main + 15 sideboard) | 0.06 | 0.09 |
+| Compare 200 parsed 75-card decks without a catalog | 5.99 | 9.27 |
+| Edit quantity and update indexes | 2.66 | 3.75 |
+| `dragon` | 1.26 | 2.94 |
+| `dragon is:foil qty>=2` (no matches) | 0.40 | 0.63 |
+| All printings by name | 16.32 | 17.31 |
+| All printings by quantity | 17.15 | 18.13 |
+| Owned `s:x001 r:rare t:creature` | 0.13 | 0.21 |
 
 The last row uses a prebuilt synthetic catalog of 110,000 entries. The
 previous implementation scanned all entries (1.47 ms median, 4.42 ms max).

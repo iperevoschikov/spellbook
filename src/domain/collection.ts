@@ -49,6 +49,7 @@ export function indexCollection(rows: readonly Printing[]) {
   const byId = new Map<string, Printing>();
   const byOracle = new Map<string, Printing[]>();
   const byName = new Map<string, Printing[]>();
+  const byFace = new Map<string, Printing[]>();
   const bySet = new Map<string, Printing[]>();
   let total = 0;
   for (const p of [...rows].sort(printingOrder)) {
@@ -57,12 +58,14 @@ export function indexCollection(rows: readonly Printing[]) {
     byId.set(p.scryfallId, p);
     add(byOracle, p.oracleId, p);
     add(byName, normalize(p.name), p);
+    if (p.name.includes("//"))
+      for (const face of p.name.split("//")) add(byFace, normalize(face), p);
     add(bySet, p.set, p);
     total += copies(p);
     if (!Number.isSafeInteger(total))
       throw new Error("Collection total exceeds the safe integer range.");
   }
-  return { byId, byOracle, byName, bySet, total };
+  return { byId, byOracle, byName, byFace, bySet, total };
 }
 
 export type Collection = ReturnType<typeof indexCollection>;
@@ -101,20 +104,27 @@ export function replacePrinting(
   const byId = new Map(collection.byId);
   if (count) byId.set(id, next);
   else byId.delete(id);
-  function update(index: Map<string, Printing[]>, key: string) {
+  function update(index: Map<string, Printing[]>, ...keys: string[]) {
+    if (!keys.length) return index;
     const updated = new Map(index);
-    const rows = index.get(key)!;
-    const bucket = count
-      ? rows.map((p) => (p.scryfallId === id ? next : p))
-      : rows.filter((p) => p.scryfallId !== id);
-    if (bucket.length) updated.set(key, bucket);
-    else updated.delete(key);
+    for (const key of keys) {
+      const rows = index.get(key)!;
+      const bucket = count
+        ? rows.map((p) => (p.scryfallId === id ? next : p))
+        : rows.filter((p) => p.scryfallId !== id);
+      if (bucket.length) updated.set(key, bucket);
+      else updated.delete(key);
+    }
     return updated;
   }
   return {
     byId,
     total,
     byName: update(collection.byName, normalize(next.name)),
+    byFace: update(
+      collection.byFace,
+      ...(next.name.includes("//") ? next.name.split("//").map(normalize) : []),
+    ),
     byOracle: update(collection.byOracle, next.oracleId),
     bySet: update(collection.bySet, next.set),
   };

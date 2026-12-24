@@ -38,7 +38,7 @@ function candidates(
   return matches;
 }
 
-function unowned(entry: CatalogEntry): Printing {
+export function unowned(entry: CatalogEntry): Printing {
   return {
     scryfallId: entry.id,
     oracleId: entry.oracleId,

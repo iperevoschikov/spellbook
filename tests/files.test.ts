@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import type { App, PluginManifest, TFile } from "obsidian";
 import Spellbook from "../src/obsidian/main";
+import { createDeck } from "../src/obsidian/import-deck";
 import {
   parseCollection,
   serializeCollection,
@@ -11,11 +12,40 @@ vi.mock("obsidian", () => ({
     constructor(public app: App) {}
   },
   FileView: class {},
+  Modal: class {},
+  MarkdownRenderChild: class {},
   PluginSettingTab: class {},
   normalizePath: (path: string) => path,
 }));
 
 const header = serializeCollection([]);
+
+it("creates an editable Markdown deck under the configured root without overwriting", async () => {
+  const vault = {
+    getAbstractFileByPath: vi.fn(),
+    createFolder: vi.fn(),
+    create: vi.fn(),
+  };
+  const save = (name: string) =>
+    createDeck(
+      vault as unknown as App["vault"],
+      "Games/MTG",
+      name,
+      "Standard",
+      "2 Island",
+    );
+  await expect(save("../Other")).rejects.toThrow(/valid note/);
+  expect(vault.createFolder).not.toHaveBeenCalled();
+  await save("Demo");
+  expect(vault.createFolder).toHaveBeenCalledWith("Games/MTG/Decks");
+  expect(vault.create).toHaveBeenCalledWith(
+    "Games/MTG/Decks/Demo.md",
+    '---\nformat: "Standard"\nstatus: active\n---\n\n# Demo\n\n```mtg-deck\n2 Island\n```\n',
+  );
+  vault.getAbstractFileByPath.mockReturnValue({});
+  await expect(save("Demo")).rejects.toThrow(/already exists/);
+  expect(vault.create).toHaveBeenCalledOnce();
+});
 const row =
   "00000000-0000-4000-8000-000000000001,00000000-0000-4000-8000-000000000002,THS,107,Thoughtseize,3,1,0";
 
@@ -86,6 +116,7 @@ it("registers only .mtgbinder for opening from Files", async () => {
   const plugin = Object.assign(new Spellbook(app, {} as PluginManifest), {
     loadData: vi.fn(),
     registerView: vi.fn(),
+    registerMarkdownCodeBlockProcessor: vi.fn(),
     registerExtensions: vi.fn(),
     registerEvent: vi.fn(),
     addCommand: vi.fn(),
@@ -93,6 +124,13 @@ it("registers only .mtgbinder for opening from Files", async () => {
     addSettingTab: vi.fn(),
   });
   await plugin.onload();
+  expect(plugin.registerMarkdownCodeBlockProcessor).toHaveBeenCalledWith(
+    "mtg-deck",
+    expect.any(Function),
+  );
+  expect(plugin.addCommand).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "import-deck", name: "Import deck" }),
+  );
   expect(plugin.registerExtensions.mock.calls).toEqual([
     [["mtgbinder"], "spellbook-search"],
   ]);
