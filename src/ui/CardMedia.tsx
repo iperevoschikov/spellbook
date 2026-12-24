@@ -4,7 +4,6 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -180,12 +179,15 @@ function Detail({
 
 export function MediaProvider({
   catalog,
+  generation,
+  images,
   children,
 }: {
   catalog: Catalog;
+  generation?: string;
+  images: boolean;
   children: ReactNode;
 }) {
-  const state = useSyncExternalStore(catalog.subscribe, catalog.snapshot);
   const [selected, select] = useState<Printing>();
   const [hover, setHover] = useState<Preview>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -195,7 +197,7 @@ export function MediaProvider({
   };
   useEffect(() => () => clearTimeout(timer.current), []);
   function preview(target: HTMLElement, printing: Printing) {
-    if (!state.images) return;
+    if (!images) return;
     const doc = target.ownerDocument,
       win = doc.defaultView!;
     if (
@@ -215,11 +217,11 @@ export function MediaProvider({
       if (target.isConnected) setHover({ doc, printing, left, top });
     }, 240);
   }
-  const value = state.installed
+  const value = generation
     ? {
         catalog,
-        generation: state.installed.generation,
-        images: state.images,
+        generation,
+        images,
         open: (p: Printing) => {
           hide();
           select(p);

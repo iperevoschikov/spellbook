@@ -122,7 +122,9 @@ describe("offline search", () => {
   it("filters and sorts each owned finish independently", () => {
     expect(search(collection, "THougHT qty>=6")).toEqual([]);
     expect(
-      search(collection, "THougHT", "quantity").map((r) => r.quantity),
+      search(collection, "THougHT", { sort: "quantity" }).map(
+        (r) => r.quantity,
+      ),
     ).toEqual([1, 1, 1, 3]);
     expect(search(collection, "s:ths is:foil seize qty>4")).toEqual([]);
     expect(search(collection, "s:ths is:foil seize qty=4")).toEqual([]);
@@ -138,27 +140,32 @@ describe("offline search", () => {
     expect(search(collection, "s:zzz")).toEqual([]);
   });
   it("includes only matching missing finishes, without duplicating owned rows", () => {
-    const catalog = [a, b].map((p) => ({
-      id: p.scryfallId,
-      oracleId: p.oracleId,
-      set: p.set,
-      number: p.collectorNumber,
-      name: p.name,
-      normalizedName: "thoughtseize",
-      setName: p.set,
-      rarity: p === a ? "rare" : "mythic",
-      rules: {
-        type: "sorcery",
-        text: "target player reveals their hand.",
-        colors: "b",
-        identity: "b",
-        manaValue: 1,
-        formats: ["pioneer"],
-      },
-      finishes: ["nonfoil", "foil"],
-    }));
+    const catalog = new Map(
+      [a, b].map((p) => [
+        p.scryfallId,
+        {
+          id: p.scryfallId,
+          oracleId: p.oracleId,
+          set: p.set,
+          number: p.collectorNumber,
+          setName: p.set,
+          rarity: p === a ? "rare" : "mythic",
+          rules: {
+            name: p.name,
+            normalizedName: "thoughtseize",
+            type: "sorcery",
+            text: "target player reveals their hand.",
+            colors: "b",
+            identity: "b",
+            manaValue: 1,
+            formats: ["pioneer"],
+          },
+          finishes: ["nonfoil", "foil"],
+        },
+      ]),
+    );
     const find = (text: string) =>
-      search(collection, text, "name", false, catalog);
+      search(collection, text, { catalog, includeMissing: true });
     expect(find("   ")).toEqual(search(collection, ""));
     expect(find("thought")).toHaveLength(5);
     expect(find("s:2xm is:foil")).toEqual([
@@ -174,9 +181,15 @@ describe("offline search", () => {
       ),
     ).toEqual([{ printing: a, finish: "foil", quantity: 1 }]);
     expect(find("r:m is:foil qty=0")).toHaveLength(1);
-    expect(
-      search(collection, "r:m is:foil", "name", false, catalog, false),
-    ).toEqual([]);
+    expect(find("r:m is:etched qty>0")).toEqual([
+      { printing: b, finish: "etched", quantity: 1 },
+    ]);
+    expect(find("r:m qty>=1")).toEqual(search(collection, "s:2xm"));
+    expect(find("r:rare qty=0")).toEqual([]);
+    const scan = vi.spyOn(catalog, "values");
+    expect(search(collection, "r:m is:foil", { catalog })).toEqual([]);
+    expect(find("r:m qty>0")).toHaveLength(2);
+    expect(scan).not.toHaveBeenCalled();
     expect(find("id:rg")).toHaveLength(0);
     expect(find("mv>1")).toHaveLength(0);
     expect(find("c:colorless")).toHaveLength(0);
@@ -196,9 +209,12 @@ describe("offline search", () => {
     },
   );
   it("supports printing sorts and keeps distinct cards with identical names", () => {
-    expect(search(collection, "", "quantity", true)[0]?.printing).toBe(a);
-    expect(search(collection, "", "set")[0]?.printing).toBe(b);
-    expect(search(collection, "", "number")[0]?.printing).toBe(a);
+    expect(
+      search(collection, "", { sort: "quantity", descending: true })[0]
+        ?.printing,
+    ).toBe(a);
+    expect(search(collection, "", { sort: "set" })[0]?.printing).toBe(b);
+    expect(search(collection, "", { sort: "number" })[0]?.printing).toBe(a);
     expect(
       search(indexCollection([a, { ...b, oracleId: b.scryfallId }]), ""),
     ).toHaveLength(4);

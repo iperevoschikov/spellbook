@@ -1,13 +1,13 @@
-import { useId, useRef, useState } from "react";
-import { formats, rarities } from "../application/search";
-import { normalize } from "../domain/collection";
+import { useId, useMemo, useRef, useState } from "react";
+import { colorNames, formats, rarities } from "../application/query";
+import { finishes, normalize } from "../domain/collection";
 
-const choices: Record<string, string[]> = {
+const choices: Record<string, readonly string[]> = {
   r: rarities,
   f: formats,
-  is: ["foil", "etched", "nonfoil"],
-  c: ["w", "u", "b", "r", "g", "c"],
-  id: ["w", "u", "b", "r", "g", "c"],
+  is: finishes,
+  c: Object.keys(colorNames),
+  id: Object.keys(colorNames),
   t: [
     "creature",
     "instant",
@@ -18,14 +18,6 @@ const choices: Record<string, string[]> = {
     "planeswalker",
     "battle",
   ],
-};
-const colorNames: Record<string, string> = {
-  w: "White",
-  u: "Blue",
-  b: "Black",
-  r: "Red",
-  g: "Green",
-  c: "Colorless",
 };
 
 function suggestions(prefix: string, sets: ReadonlyMap<string, string>) {
@@ -90,8 +82,13 @@ export function SearchBox({
   const list = useId();
   const [caret, setCaret] = useState<number>();
   const [active, setActive] = useState(0);
-  const options =
-    caret === undefined ? undefined : suggestions(value.slice(0, caret), sets);
+  const options = useMemo(
+    () =>
+      caret === undefined
+        ? undefined
+        : suggestions(value.slice(0, caret), sets),
+    [caret, value, sets],
+  );
   const items = options?.matches ?? [];
   const open = items.length > 0;
   const selected = active < items.length ? active : 0;

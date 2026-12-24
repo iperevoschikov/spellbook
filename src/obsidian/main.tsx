@@ -7,6 +7,7 @@ import {
   Setting,
   normalizePath,
   type WorkspaceLeaf,
+  type Vault,
 } from "obsidian";
 import { createRoot, type Root } from "react-dom/client";
 import { CollectionStore } from "../application/store";
@@ -36,6 +37,33 @@ function directory(value: string) {
   )
     throw new Error("Enter a vault-relative folder such as MTG or Games/MTG.");
   return normalizePath(path);
+}
+
+function binderStore(vault: Vault, file: TFile) {
+  let original: string;
+  let readVersion = 0;
+  async function read() {
+    const version = ++readVersion;
+    const text = await vault.read(file);
+    if (version === readVersion) original = text;
+    return parseCollection(text);
+  }
+  if (file.extension?.toLowerCase() !== extension)
+    return new CollectionStore(read);
+  return new CollectionStore(read, async (rows) => {
+    const text = serializeCollection(rows);
+    if (text === original) return;
+    if (file.extension.toLowerCase() !== extension)
+      throw new Error("File extension changed. Save cancelled.");
+    await vault.process(file, (current) => {
+      if (current !== original)
+        throw new Error(
+          "File changed on disk. Undo your edits and reload, or restore the original file and retry.",
+        );
+      return text;
+    });
+    original = text;
+  });
 }
 
 export default class Spellbook extends Plugin {
@@ -84,37 +112,7 @@ export default class Spellbook extends Plugin {
   attach(file: TFile) {
     let entry = this.stores.get(file);
     if (!entry) {
-      const { vault } = this.app;
-      let original: string;
-      let readVersion = 0;
-      const store = new CollectionStore(
-        async () => {
-          const version = ++readVersion;
-          const text = await vault.read(file);
-          if (version === readVersion) original = text;
-          return parseCollection(text);
-        },
-        file.extension?.toLowerCase() === extension
-          ? async (rows) => {
-              const text = serializeCollection(rows);
-              if (text === original) return;
-              if (file.extension.toLowerCase() !== extension)
-                throw new Error("File extension changed. Save cancelled.");
-              await vault.process(file, (current) => {
-                if (current !== original)
-                  throw new Error(
-                    "File changed on disk. Undo your edits and reload, or restore the original file and retry.",
-                  );
-                return text;
-              });
-              original = text;
-            }
-          : undefined,
-      );
-      entry = {
-        store,
-        views: 0,
-      };
+      entry = { store: binderStore(this.app.vault, file), views: 0 };
       this.stores.set(file, entry);
     }
     entry.views++;
@@ -169,6 +167,10 @@ export default class Spellbook extends Plugin {
         "Spellbook could not register .mtgbinder files. Use the file menu to open a collection in Spellbook.",
       );
     }
+    const open = (file?: TFile) =>
+      this.openSearch(file).catch((error) => {
+        new Notice(String(error));
+      });
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
         if (
@@ -179,25 +181,17 @@ export default class Spellbook extends Plugin {
             item
               .setTitle("Open in Spellbook")
               .setIcon("book-open")
-              .onClick(() =>
-                this.openSearch(file).catch((error) => {
-                  new Notice(String(error));
-                }),
-              ),
+              .onClick(() => open(file)),
           );
         }
       }),
     );
-    const open = () =>
-      this.openSearch().catch((error) => {
-        new Notice(String(error));
-      });
     this.addCommand({
       id: "search-collection",
       name: "Search collection",
-      callback: open,
+      callback: () => open(),
     });
-    this.addRibbonIcon("book-open", "Search collection", open);
+    this.addRibbonIcon("book-open", "Search collection", () => open());
     this.addCommand({
       id: "reload-collection",
       name: "Reload collection",

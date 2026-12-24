@@ -1,4 +1,5 @@
 import { fixture } from "./fixture";
+import type { CatalogEntry } from "../src/domain/catalog";
 import { search } from "../src/application/search";
 import {
   indexCollection,
@@ -36,4 +37,34 @@ measure("Edit quantity", () =>
 measure("Name", () => search(collection, "dragon"));
 measure("Combined", () => search(collection, "dragon is:foil qty>=2"));
 measure("All printings", () => search(collection, ""));
-measure("Quantity sort", () => search(collection, "", "quantity", true));
+measure("Quantity sort", () =>
+  search(collection, "", { sort: "quantity", descending: true }),
+);
+
+// A narrow binder query should not scan the full local catalog.
+const rules = {
+  type: "creature",
+  text: "",
+  colors: "b",
+  identity: "b",
+  manaValue: 2,
+  formats: ["pioneer"],
+};
+const catalog = new Map<string, CatalogEntry>();
+for (let i = 0; i < 110000; i++) {
+  const p = rows[i % rows.length]!;
+  const id = i < rows.length ? p.scryfallId : `extra-${i}`;
+  catalog.set(id, {
+    id,
+    oracleId: p.oracleId,
+    set: p.set,
+    setName: p.set,
+    number: p.collectorNumber,
+    rarity: "rare",
+    finishes: ["nonfoil", "foil"],
+    rules: { ...rules, name: p.name, normalizedName: p.name.toLowerCase() },
+  });
+}
+measure("Owned set with catalog filters", () =>
+  search(collection, "s:x001 r:rare t:creature", { catalog }),
+);

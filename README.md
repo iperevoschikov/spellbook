@@ -203,6 +203,10 @@ foil printing even if it is missing. In the demo gallery, try
 `s:ths f:pioneer c:b t:sorcery mv<=1 o:"reveals their hand"` in **Read only**:
 both Thoughtseize finishes should match.
 
+To check the same query after editing, unlock the binder, add `qty>0`,
+change the sort and switch between Table and Gallery. Both views should
+still show the same two finishes. Clear the query before testing another set.
+
 ## Development
 
 - `npm run dev` watches and rebuilds into `dist/`; copy updated files to a

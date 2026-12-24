@@ -180,27 +180,25 @@ it("reopens the cache offline, batches lookups, skips unchanged downloads and al
   expect(index).not.toHaveBeenCalled();
   await Promise.all([next.prepareSearch(), next.prepareSearch()]);
   expect(index).toHaveBeenCalledTimes(1);
-  expect(next.snapshot().index).toEqual([
-    {
-      id: "first",
-      oracleId: "oracle",
+  expect(next.snapshot().index?.get("first")).toEqual({
+    id: "first",
+    oracleId: "oracle",
+    rules: {
       name: "Æther",
       normalizedName: "æther",
-      rules: {
-        type: "",
-        text: "draw a card.",
-        colors: "",
-        identity: "b",
-        manaValue: 2,
-        formats: ["pioneer"],
-      },
-      setName: "First",
-      rarity: "rare",
-      set: "ABC",
-      number: "001a",
-      finishes: ["nonfoil"],
+      type: "",
+      text: "draw a card.",
+      colors: "",
+      identity: "b",
+      manaValue: 2,
+      formats: ["pioneer"],
     },
-  ]);
+    setName: "First",
+    rarity: "rare",
+    set: "ABC",
+    number: "001a",
+    finishes: ["nonfoil"],
+  });
   index.mockRestore();
   const lookup = vi.spyOn(cache, "lookup");
   expect(
@@ -219,6 +217,19 @@ it("reopens the cache offline, batches lookups, skips unchanged downloads and al
   await next.run("clear");
   expect(await cache.current()).toBeUndefined();
   expect(await next.get("first")).toBeUndefined();
+});
+
+it("resolves repeated lookups even when a batch exceeds the memory cache", async () => {
+  await cache.install(version, batches(), signal);
+  const catalog = new Catalog(cache, { latest, download });
+  await catalog.init();
+  const first = catalog.get("first");
+  const rest = Array.from({ length: 500 }, (_, i) =>
+    catalog.get(`missing-${i}`),
+  );
+  const repeated = catalog.get("first");
+  expect(await Promise.all([first, repeated])).toMatchObject([card, card]);
+  expect((await Promise.all(rest)).every((v) => v === undefined)).toBe(true);
 });
 
 it("retains the previous generation on cancellation, malformed input or network failure", async () => {

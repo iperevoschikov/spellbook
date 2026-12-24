@@ -28,6 +28,8 @@ type Stored = CatalogPrinting & { rule: string };
 function searchable(r: Rules): SearchRules {
   const faces = [r, ...(r.faces ?? [])];
   return {
+    name: r.name,
+    normalizedName: normalize(r.name),
     type: normalize(faces.map((f) => f.type).join("\n")),
     text: normalize(faces.map((f) => f.text).join("\n")),
     colors: [...new Set(faces.flatMap((f) => f.colors ?? []))]
@@ -72,7 +74,7 @@ export class LocalCatalog implements CatalogCache {
 
   async searchIndex(generation: string) {
     const db = await this.db();
-    const entries: CatalogEntry[] = [];
+    const entries = new Map<string, CatalogEntry>();
     const rules = new Map<string, SearchRules>();
     let start = "";
     // Both requests share the same transaction, key range and traversal order.
@@ -113,12 +115,10 @@ export class LocalCatalog implements CatalogCache {
         finishes,
         rule,
       } of batch) {
-        // rulesKey stores the full English name, including any colons.
-        const name = rule.slice(oracleId.length + 1);
         const metadata = rules.get(rule);
         if (!metadata)
           throw new Error("Missing card rules. Rebuild the catalog.");
-        entries.push({
+        entries.set(id, {
           id,
           oracleId,
           set,
@@ -127,8 +127,6 @@ export class LocalCatalog implements CatalogCache {
           rules: metadata,
           number,
           finishes,
-          name,
-          normalizedName: normalize(name),
         });
         after = id;
       }

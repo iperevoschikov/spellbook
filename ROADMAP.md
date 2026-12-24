@@ -24,6 +24,7 @@
 - [x] 2.4.1 Add missing printings and finishes through filtered Table and Gallery views.
 - [x] 2.4.2 Browse sets with `s:CODE`, sort by collector number and filter owned or missing finishes with `qty`.
 - [x] 2.4.3 Suggest sets by name or code and filter by collector number, rarity, colors, identity, mana value, type, Oracle text and format.
+- [x] Share query parsing and result rendering, and benchmark owned searches against a prepared catalog.
 - [ ] 2.5 TopDecked import with preview and integrity checks.
 
 ## Later milestones

@@ -14,7 +14,9 @@
 - `src/ui`: React subscribes to the store. A tab owns its query, layout, sort
   and page. Both layouts show up to 50 printing and finish combinations per page.
 
-Search scans normalized names for substrings or starts with a set bucket.
+`query.ts` parses the search text once per change. `search.ts` selects
+candidates from the binder's set or name index and checks their catalog
+attributes by Scryfall ID. Sorting and quantity edits reuse the parsed query.
 Owned results are keyed by Scryfall ID and finish. In an unlocked binder,
 a nonempty query also includes matching catalog finishes with zero copies
 when the quantity predicates accept zero. CSV retains one row per owned ID.
@@ -65,14 +67,15 @@ URL from the stored thumbnail URL during lookup. No bulk rewrite is needed.
 ### Catalog measurements
 
 Set suggestions, catalog filters and filtered editing share a lazy index.
-The plugin reads IndexedDB in batches of 500, sharing normalized text, type,
+The plugin reads IndexedDB in batches of 500, sharing names, normalized text, type,
 colors, identity, mana value and legal formats across printings with the
 same rules key. Set name, rarity and finishes come from each printing.
-Changing catalog generations invalidates the index and set list.
+Changing catalog generations invalidates the ID map and set list. Only
+searches that include missing finishes iterate the entire prepared map.
 
 In 0.4.1, the first lookup from typing `fable s:kamigawa` through selecting
 NEO and filtering Fable by rarity, color, type, mana value and number took
-3.38 s in Chromium and 1.38 s in WebKit, including index preparation.
+3.88 s in Chromium and 1.42 s in WebKit, including index preparation.
 Both desktop browser runs used the snapshot below, a synthetic binder and
 mocked image responses.
 
@@ -99,14 +102,20 @@ Times exclude Vault I/O and React rendering.
 
 | Operation | Median (ms) | Max (ms) |
 | --- | ---: | ---: |
-| CSV parse | 28.66 | 33.60 |
-| CSV serialize | 40.44 | 47.47 |
-| Index including sort | 17.33 | 22.83 |
-| Edit quantity and update indexes | 2.53 | 3.09 |
-| `dragon` | 1.44 | 2.48 |
-| `dragon is:foil qty>=2` (no matches) | 0.44 | 0.60 |
-| All printings by name | 13.04 | 13.76 |
-| All printings by quantity | 13.53 | 14.89 |
+| CSV parse | 28.52 | 37.38 |
+| CSV serialize | 40.54 | 46.67 |
+| Index including sort | 17.95 | 22.01 |
+| Edit quantity and update indexes | 2.57 | 4.01 |
+| `dragon` | 1.30 | 2.18 |
+| `dragon is:foil qty>=2` (no matches) | 0.41 | 0.58 |
+| All printings by name | 12.57 | 15.82 |
+| All printings by quantity | 15.61 | 18.23 |
+| Owned `s:x001 r:rare t:creature` | 0.13 | 3.46 |
+
+The last row uses a prebuilt synthetic catalog of 110,000 entries. The
+previous implementation scanned all entries (1.47 ms median, 4.42 ms max).
+The ID lookup checks only candidates from the selected set. These measurements
+exclude initial catalog loading and do not cover searches for missing copies.
 
 ## Integration references
 

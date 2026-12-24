@@ -1,6 +1,6 @@
 import type {
   CatalogCache,
-  CatalogEntry,
+  CatalogIndex,
   CatalogCard,
   CatalogVersion,
   Installed,
@@ -16,7 +16,7 @@ type Source = {
 };
 
 type Status = {
-  index?: CatalogEntry[];
+  index?: CatalogIndex;
   sets?: ReadonlyMap<string, string>;
   indexError?: string;
   ready: boolean;
@@ -37,7 +37,10 @@ export class Catalog {
   private closed = false;
   private indexing?: string;
   private entries = new Map<string, Promise<CatalogCard | undefined>>();
-  private queue = new Map<string, (card?: CatalogCard) => void>();
+  private batch?: {
+    ids: Set<string>;
+    results: Promise<Map<string, CatalogCard>>;
+  };
 
   constructor(
     private cache: CatalogCache,
@@ -54,6 +57,7 @@ export class Catalog {
     if (this.closed) return;
     if ("installed" in patch) {
       this.entries.clear();
+      this.batch = undefined;
       this.indexing = undefined;
       patch.index = undefined;
       patch.sets = undefined;
@@ -72,12 +76,12 @@ export class Catalog {
     try {
       const index = await this.cache.searchIndex(installed.generation);
       if (this.indexing !== installed.generation) return;
-      if (index.length !== installed.count)
+      if (index.size !== installed.count)
         throw new Error(
           "Incomplete local catalog. Reopen the binder or rebuild the catalog.",
         );
       const sets = new Map<string, string>();
-      for (const entry of index) sets.set(entry.set, entry.setName);
+      for (const entry of index.values()) sets.set(entry.set, entry.setName);
       this.update({ index, sets, indexError: undefined });
     } catch (error) {
       if (this.indexing === installed.generation)
@@ -169,29 +173,34 @@ export class Catalog {
     if (!generation) return Promise.resolve(undefined);
     const existing = this.entries.get(id);
     if (existing) return existing;
-    const result = new Promise<CatalogCard | undefined>((resolve) => {
-      if (!this.queue.size) queueMicrotask(() => void this.lookup(generation));
-      this.queue.set(id, resolve);
-    });
+    if (!this.batch) {
+      const ids = new Set<string>();
+      const results = Promise.resolve().then(() =>
+        this.lookup(generation, ids),
+      );
+      this.batch = { ids, results };
+    }
+    this.batch.ids.add(id);
+    const result = this.batch.results.then((cards) => cards.get(id));
     if (this.entries.size >= 500)
       this.entries.delete(this.entries.keys().next().value!);
     this.entries.set(id, result);
     return result;
   }
-  private async lookup(generation: string) {
-    const requests = this.queue;
-    this.queue = new Map();
+  private async lookup(generation: string, ids: Set<string>) {
+    if (this.closed || generation !== this.state.installed?.generation)
+      return new Map<string, CatalogCard>();
+    this.batch = undefined;
     try {
-      const results = await this.cache.lookup(generation, [...requests.keys()]);
-      requests.forEach((resolve, id) => resolve(results.get(id)));
+      return await this.cache.lookup(generation, [...ids]);
     } catch (error) {
-      requests.forEach((resolve, id) => {
-        this.entries.delete(id);
-        resolve();
-      });
-      this.update({
-        error: `Could not read the catalog. Try rebuilding it. ${String(error)}`,
-      });
+      if (generation === this.state.installed?.generation) {
+        for (const id of ids) this.entries.delete(id);
+        this.update({
+          error: `Could not read the catalog. Try rebuilding it. ${String(error)}`,
+        });
+      }
+      return new Map<string, CatalogCard>();
     }
   }
 }

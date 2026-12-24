@@ -116,27 +116,33 @@ it("adds a catalog printing from an unlocked filtered view and undoes it after s
   const write = vi.fn().mockResolvedValue(undefined);
   const p = sample[1]!;
   const store = new CollectionStore(async () => [], write);
-  const searchIndex = vi.fn(async () => [
-    {
-      id: p.scryfallId,
-      oracleId: p.oracleId,
-      name: p.name,
-      normalizedName: p.name.toLowerCase(),
-      setName: "Theros",
-      rarity: "rare",
-      rules: {
-        type: "sorcery",
-        text: "",
-        colors: "b",
-        identity: "b",
-        manaValue: 1,
-        formats: ["pioneer"],
-      },
-      set: p.set,
-      number: p.collectorNumber,
-      finishes: ["nonfoil", "foil"],
-    },
-  ]);
+  const searchIndex = vi.fn(
+    async () =>
+      new Map([
+        [
+          p.scryfallId,
+          {
+            id: p.scryfallId,
+            oracleId: p.oracleId,
+            setName: "Theros",
+            rarity: "rare",
+            rules: {
+              name: p.name,
+              normalizedName: p.name.toLowerCase(),
+              type: "sorcery",
+              text: "",
+              colors: "b",
+              identity: "b",
+              manaValue: 1,
+              formats: ["pioneer"],
+            },
+            set: p.set,
+            number: p.collectorNumber,
+            finishes: ["nonfoil", "foil"],
+          },
+        ],
+      ]),
+  );
   const catalog = new Catalog(
     {
       current: async () => ({
