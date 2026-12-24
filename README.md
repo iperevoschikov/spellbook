@@ -1,10 +1,11 @@
 # Spellbook
 
 Search a physical Magic: The Gathering collection and edit quantities offline
-in Obsidian. Spellbook 0.3.4 shows each owned finish separately in **Table**
+in Obsidian. Spellbook 0.4.0 shows each finish separately in **Table**
 and **Gallery**. Use the lock to switch between reading and editing a binder.
 Basic search and editing work without an account, download or network.
-Adding new printings, TopDecked imports and decks are on the [roadmap](ROADMAP.md).
+Unlock a binder and search the local Scryfall catalog to add new printings.
+TopDecked imports and decks are on the [roadmap](ROADMAP.md).
 
 ## Try it in an isolated vault
 
@@ -80,12 +81,32 @@ If the full card looks wrong, compare the binder's `scryfall_id` with the
 printing on Scryfall. Spellbook looks up artwork by that ID, even when the
 name, set or collector number in the binder differs.
 
+## Add cards through search
+
+Download the catalog once, then unlock the binder. With an empty search,
+both views still show only owned cards. Type a name or filter to include
+matching paper printings and finishes from the local catalog. The first
+search builds a shared in-memory index; subsequent searches reuse it.
+
+- `s:neo` shows the set. Sort by **Collector number** to enter cards in order.
+- `s:neo qty=0` shows missing finishes. `qty>0` limits results to owned copies.
+- `s:neo fable is:foil` shows Foil versions of Fable of the Mirror-Breaker.
+  A Regular copy does not count towards the Foil quantity.
+
+Missing results have muted artwork, a count of zero and a disabled minus
+button. Click **+** or type a positive number to add that finish. With
+`qty=0` active, it leaves the results immediately. Clear the query to
+verify the addition, then use **Undo** to revert it. Locking the binder
+restores collection-only search. Without a local catalog, existing copies
+remain searchable and editable.
+
 ## Editing an existing printing
 
 Binders open in **Read only** mode. Click the lock to enable **Editing** in
 all tabs for that binder. Use **−** / **+** beside the count or type a
 nonnegative integer. Enter or leaving the field applies the value. Escape
-cancels the draft. Use the finish menu to add one copy of a missing finish.
+cancels the draft. With an empty search, the finish menu also lets you add
+one copy of a missing finish.
 The menu does not check catalog availability. Zero removes just that finish;
 the last removal deletes the CSV row. Lock again to hide controls and disable
 undo. Pending edits still save. Reloading the binder locks it automatically.
@@ -93,8 +114,6 @@ undo. Pending edits still save. Reloading the binder locks it automatically.
 Use **Undo** or Cmd/Ctrl+Z inside the view to revert up to 100 changes,
 including deletions. Text inputs keep their own keyboard undo. History is
 shared across tabs for the same binder and clears on reload or last close.
-New printings cannot yet be added, so undo an accidental deletion before
-closing the binder.
 
 Edits update totals immediately. The plugin saves after 500 ms of inactivity
 and flushes pending edits on close. Wait for **Saved** before quitting or
@@ -136,7 +155,7 @@ Root directory** and press **Apply**. This changes the lookup path only.
 Assign shortcuts under **Settings → Hotkeys**.
 
 To upgrade, replace the same three files and reload the plugin. Keep
-`data.json` and your binders. Version 0.3.4 reads existing binders and
+`data.json` and your binders. Version 0.4.0 reads existing binders and
 catalogs without migration. The old grouping preference is ignored.
 
 For iPhone, prepare a separate vault in the Obsidian iCloud Drive folder on

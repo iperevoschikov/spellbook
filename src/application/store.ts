@@ -43,9 +43,14 @@ export class CollectionStore {
     this.publish({ ...this.state, editing });
   }
 
-  setQuantity(id: string, finish: Finish, count: number) {
+  setQuantity(target: string | Printing, finish: Finish, count: number) {
     if (this.state.status !== "ready" || !this.state.editing) return;
-    const previous = this.state.collection.byId.get(id);
+    const id = typeof target === "string" ? target : target.scryfallId;
+    const previous =
+      this.state.collection.byId.get(id) ??
+      (typeof target === "string"
+        ? undefined
+        : { ...target, nonfoil: 0, foil: 0, etched: 0 });
     if (!previous || previous[finish] === count) return;
     const next = replacePrinting(
       this.state.collection,

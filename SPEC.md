@@ -401,6 +401,11 @@ Display the set, collector number, finish and its quantity. Filter and sort
 each finish independently. Open each binder locked. A shared lock toggles
 editing across its tabs, showing minus and plus buttons beside each count.
 
+While editing, a nonempty search also includes matching paper printings
+and finishes from the local catalog. Show missing results with muted artwork
+and zero quantity. Only positive quantities enter the binder. A blank query
+or a locked binder always limits results to owned finishes.
+
 Поддержать сортировку по:
 
 - Названию.
@@ -483,9 +488,8 @@ thoughtseize qty>4
 
 Это один из ключевых сценариев приложения.
 
-Команда:
-
-Spellbook: Manage set
+Use the collection search in editing mode. A set filter such as `s:neo`
+opens that set directly in the current binder.
 
 Пользователь выбирает сет через поисковое окно.
 

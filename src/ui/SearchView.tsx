@@ -14,6 +14,8 @@ import { CardImage, CardName, MediaProvider } from "./CardMedia";
 import { CatalogPanel } from "./CatalogPanel";
 
 const pageSize = 50;
+const noCatalog = () => undefined;
+const noSubscription = () => noCatalog;
 
 export function SearchView({
   store,
@@ -33,6 +35,15 @@ export function SearchView({
   const lastFocus = useRef<HTMLElement | null>(null);
   const collection = state.status === "ready" ? state.collection : undefined;
   const editing = state.status === "ready" && state.editing;
+  const catalogState = useSyncExternalStore(
+    catalog?.subscribe ?? noSubscription,
+    catalog?.snapshot ?? noCatalog,
+  );
+  const expanded = editing && !!query.trim() && !!catalogState?.installed;
+  const index = expanded ? catalogState?.index : undefined;
+  useEffect(() => {
+    if (expanded) void catalog?.prepareSearch();
+  }, [expanded, catalog, catalogState?.installed]);
   useLayoutEffect(() => {
     // Removing the focused printing should leave keyboard undo available.
     const root = section.current;
@@ -51,23 +62,23 @@ export function SearchView({
   const result = useMemo(() => {
     if (!collection) return null;
     try {
-      return search(collection, query, sort, descending);
+      return search(collection, query, sort, descending, index);
     } catch (error) {
       return String(error);
     }
-  }, [collection, query, sort, descending]);
+  }, [collection, query, sort, descending, index]);
   const rows = Array.isArray(result) ? result : [];
   const pages = Math.ceil(rows.length / pageSize);
   const visible = rows.slice(page * pageSize, (page + 1) * pageSize);
   useEffect(() => {
     setPage(0);
-  }, [query, sort, descending]);
+  }, [query, sort, descending, expanded]);
   useEffect(() => {
     if (collection && page >= pages) setPage(Math.max(0, pages - 1));
   }, [collection, page, pages]);
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0;
-  }, [query, sort, descending, page, gallery]);
+  }, [query, sort, descending, page, gallery, expanded]);
 
   const content = (
     <section
@@ -141,12 +152,17 @@ export function SearchView({
             </>
           )}
           {typeof result === "string" && result}
-          {Array.isArray(result) &&
-            (rows.length
-              ? `${rows.length} printing${rows.length === 1 ? "" : "s"}`
-              : state.status === "ready" && !state.collection.total
-                ? "Collection is empty."
-                : "No matches. Try a shorter name or remove a filter.")}
+          {expanded &&
+          !index &&
+          !catalogState?.indexError &&
+          Array.isArray(result)
+            ? "Preparing catalog search…"
+            : Array.isArray(result) &&
+              (rows.length
+                ? `${rows.length} printing${rows.length === 1 ? "" : "s"}${index ? " · Collection + catalog" : ""}`
+                : !index && state.status === "ready" && !state.collection.total
+                  ? "Collection is empty."
+                  : "No matches. Try a shorter name or remove a filter.")}
         </div>
         {state.status === "ready" &&
           (store.editable ? (
@@ -206,10 +222,28 @@ export function SearchView({
         {catalog && (
           <CatalogPanel catalog={catalog} compact gallery={gallery} />
         )}
+        {editing &&
+          query.trim() &&
+          catalogState?.ready &&
+          !catalogState.installed && (
+            <div className="spellbook-catalog">
+              Searching owned cards only. Download the catalog to add new
+              printings.
+            </div>
+          )}
+        {expanded && catalogState?.indexError && (
+          <div role="alert">
+            Showing owned cards only. {catalogState.indexError}{" "}
+            <button onClick={() => void catalog?.prepareSearch()}>Retry</button>
+          </div>
+        )}
         {gallery ? (
           <div className="spellbook-gallery">
             {visible.map(({ printing: p, finish }) => (
-              <article key={`${p.scryfallId}:${finish}`}>
+              <article
+                key={`${p.scryfallId}:${finish}`}
+                className={p[finish] ? undefined : "spellbook-missing"}
+              >
                 <CardImage printing={p} tile />
                 <div className="spellbook-caption">
                   <strong>{p.name}</strong>
@@ -220,7 +254,7 @@ export function SearchView({
                     printing={p}
                     finish={finish}
                     store={store}
-                    editing={editing}
+                    editing={editing && !expanded}
                   />
                 </div>
                 {editing && (
@@ -240,7 +274,10 @@ export function SearchView({
               </thead>
               <tbody>
                 {visible.map(({ printing: p, finish }) => (
-                  <tr key={`${p.scryfallId}:${finish}`}>
+                  <tr
+                    key={`${p.scryfallId}:${finish}`}
+                    className={p[finish] ? undefined : "spellbook-missing"}
+                  >
                     <td>
                       <div className="spellbook-edition">
                         <CardImage printing={p} />
@@ -250,7 +287,7 @@ export function SearchView({
                             printing={p}
                             finish={finish}
                             store={store}
-                            editing={editing}
+                            editing={editing && !expanded}
                           />
                         </div>
                       </div>

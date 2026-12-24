@@ -15,8 +15,9 @@
   and page. Both layouts show up to 50 printing and finish combinations per page.
 
 Search scans normalized names for substrings or starts with a set bucket.
-Search emits one result per positive finish count, keyed by Scryfall ID and
-finish. Quantity comparisons apply to that result. CSV retains one row per ID.
+Owned results are keyed by Scryfall ID and finish. In an unlocked binder,
+a nonempty query also includes matching catalog finishes with zero copies
+when the quantity predicates accept zero. CSV retains one row per owned ID.
 No query reads a file. Initial parsing and indexing
 run synchronously after the read; large files can briefly occupy the UI thread.
 Mobile memory and end-to-end rendering still need device tests.
@@ -62,6 +63,13 @@ selected face. For catalogs built before 0.3.2, the cache derives the art
 URL from the stored thumbnail URL during lookup. No bulk rewrite is needed.
 
 ### Catalog measurements
+
+On the first filtered edit search, the plugin reads IndexedDB in batches
+of 500 and retains a shared projection of IDs, set codes, collector numbers,
+names and finishes. A generation change invalidates this index. The first
+`s:neo Fable of the Mirror-Breaker` search on the snapshot below took 2.81 s
+in Chromium and 0.80 s in WebKit, including index preparation. Both desktop
+browser runs used a synthetic binder and mocked image responses.
 
 Scryfall Default Cards, 2026-12-23 22:06 UTC, 120,314 records. Decimal MB.
 The gzip file was 56.27 MB (658.07 MB decoded). There were 111,145 paper

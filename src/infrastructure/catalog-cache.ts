@@ -1,7 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import { legacyArtUrl } from "./scryfall";
+import { normalize } from "../domain/collection";
 import type {
   CatalogCache,
+  CatalogEntry,
   CatalogCard,
   CatalogPrinting,
   CatalogVersion,
@@ -49,6 +51,36 @@ export class LocalCatalog implements CatalogCache {
   }
   async current() {
     return (await this.db()).get("meta", "active");
+  }
+
+  async searchIndex(generation: string) {
+    const db = await this.db();
+    const entries: CatalogEntry[] = [];
+    let after = "";
+    // Read bounded batches and discard image URLs before loading the next batch.
+    while (true) {
+      const range = IDBKeyRange.bound(
+        [generation, after],
+        [generation, []],
+        true,
+      );
+      const batch = await db.getAll("printings", range, 500);
+      for (const { id, oracleId, set, number, finishes, rule } of batch) {
+        // rulesKey stores the full English name, including any colons.
+        const name = rule.slice(oracleId.length + 1);
+        entries.push({
+          id,
+          oracleId,
+          set,
+          number,
+          finishes,
+          name,
+          normalizedName: normalize(name),
+        });
+        after = id;
+      }
+      if (batch.length < 500) return entries;
+    }
   }
 
   async lookup(generation: string, ids: string[]) {

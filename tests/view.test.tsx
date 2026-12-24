@@ -47,6 +47,7 @@ it("keeps image loading opt-in and uses the selected printing in both layouts", 
         count: 3,
       }),
       lookup,
+      searchIndex: vi.fn(),
       install: vi.fn(),
       clear: vi.fn(),
       close: vi.fn(),
@@ -103,6 +104,82 @@ it("keeps image loading opt-in and uses the selected printing in both layouts", 
     expect(host.textContent).toContain("Download catalog");
   } finally {
     await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("adds a catalog printing from an unlocked filtered view and undoes it after saving", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const write = vi.fn().mockResolvedValue(undefined);
+  const p = sample[1]!;
+  const store = new CollectionStore(async () => [], write);
+  const searchIndex = vi.fn(async () => [
+    {
+      id: p.scryfallId,
+      oracleId: p.oracleId,
+      name: p.name,
+      normalizedName: p.name.toLowerCase(),
+      set: p.set,
+      number: p.collectorNumber,
+      finishes: ["nonfoil", "foil"],
+    },
+  ]);
+  const catalog = new Catalog(
+    {
+      current: async () => ({
+        generation: "demo",
+        installed: 1,
+        updated: "2026-01-01",
+        count: 1,
+      }),
+      lookup: vi.fn(),
+      searchIndex,
+      install: vi.fn(),
+      clear: vi.fn(),
+      close: vi.fn(),
+    },
+    { latest: vi.fn(), download: vi.fn() },
+  );
+  const query = async (text: string) =>
+    act(async () => {
+      const field = host.querySelector("input[type=search]")!;
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(field, text);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  try {
+    await act(async () =>
+      root.render(<SearchView store={store} catalog={catalog} />),
+    );
+    await query("thought");
+    expect(searchIndex).not.toHaveBeenCalled();
+    await act(async () => store.setEditing(true));
+    expect(host.querySelectorAll("tr.spellbook-missing")).toHaveLength(2);
+    expect(store.pending).toBe(false);
+    await act(async () =>
+      host
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label^="Increase Foil"]',
+        )!
+        .click(),
+    );
+    expect(host.querySelectorAll("tr.spellbook-missing")).toHaveLength(1);
+    await act(async () => store.flush());
+    expect(write).toHaveBeenCalledWith([{ ...p, nonfoil: 0, foil: 1 }]);
+    await query("");
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
+    await act(async () => store.undo());
+    await act(async () => store.flush());
+    expect(write).toHaveBeenLastCalledWith([]);
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(0);
+  } finally {
+    await act(async () => root.unmount());
+    await store.flush();
     host.remove();
     vi.unstubAllGlobals();
   }

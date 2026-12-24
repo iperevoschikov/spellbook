@@ -176,6 +176,22 @@ it("reopens the cache offline, batches lookups, skips unchanged downloads and al
   catalog.close();
   const next = new Catalog(cache, source);
   await next.init();
+  const index = vi.spyOn(cache, "searchIndex");
+  expect(index).not.toHaveBeenCalled();
+  await Promise.all([next.prepareSearch(), next.prepareSearch()]);
+  expect(index).toHaveBeenCalledTimes(1);
+  expect(next.snapshot().index).toEqual([
+    {
+      id: "first",
+      oracleId: "oracle",
+      name: "Æther",
+      normalizedName: "æther",
+      set: "ABC",
+      number: "001a",
+      finishes: ["nonfoil"],
+    },
+  ]);
+  index.mockRestore();
   const lookup = vi.spyOn(cache, "lookup");
   expect(
     await Promise.all([
@@ -187,6 +203,7 @@ it("reopens the cache offline, batches lookups, skips unchanged downloads and al
   expect(lookup).toHaveBeenCalledTimes(1);
   lookup.mockRestore();
   await next.run("rebuild");
+  expect(next.snapshot().index).toBeUndefined();
   expect(next.snapshot().installed?.generation).not.toBe(original?.generation);
   expect((await cache.lookup(original!.generation, ["first"])).size).toBe(0);
   await next.run("clear");

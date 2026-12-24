@@ -240,6 +240,18 @@
 .spellbook-gallery article {
   min-width: 0;
 }
+.spellbook-missing :is(.spellbook-thumb, .spellbook-tile-art) {
+  opacity: 0.6;
+}
+.spellbook-missing
+  :is(
+    .spellbook-printing-data,
+    .spellbook-printing-data > span:first-child,
+    .spellbook-caption,
+    .spellbook-tile-meta
+  ) {
+  color: var(--text-muted);
+}
 .spellbook-tile-meta {
   display: flex;
   align-items: center;
@@ -323,6 +335,13 @@
 .spellbook-large {
   max-width: 350px;
   margin: auto;
+  /* Match the rounded print edge at any dialog width. */
+  border-radius: 4.7% / 3.37%;
+  overflow: hidden;
+}
+.spellbook-large img {
+  border-radius: 0;
+  object-fit: cover;
 }
 .spellbook-large .spellbook-placeholder {
   height: 100%;

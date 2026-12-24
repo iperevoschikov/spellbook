@@ -1,5 +1,6 @@
 import type {
   CatalogCache,
+  CatalogEntry,
   CatalogCard,
   CatalogVersion,
   Installed,
@@ -15,6 +16,8 @@ type Source = {
 };
 
 type Status = {
+  index?: CatalogEntry[];
+  indexError?: string;
   ready: boolean;
   images: boolean;
   installed?: Installed;
@@ -31,6 +34,7 @@ export class Catalog {
   private controller?: AbortController;
   private startup?: Promise<void>;
   private closed = false;
+  private indexing?: string;
   private entries = new Map<string, Promise<CatalogCard | undefined>>();
   private queue = new Map<string, (card?: CatalogCard) => void>();
 
@@ -47,12 +51,36 @@ export class Catalog {
   };
   private update(patch: Partial<Status>) {
     if (this.closed) return;
-    if ("installed" in patch) this.entries.clear();
+    if ("installed" in patch) {
+      this.entries.clear();
+      this.indexing = undefined;
+      patch.index = undefined;
+      patch.indexError = undefined;
+    }
     this.state = { ...this.state, ...patch };
     this.listeners.forEach((fn) => fn());
   }
   setImages(images: boolean) {
     this.update({ images });
+  }
+  async prepareSearch() {
+    const installed = this.state.installed;
+    if (!installed || this.closed || this.state.index || this.indexing) return;
+    this.indexing = installed.generation;
+    try {
+      const index = await this.cache.searchIndex(installed.generation);
+      if (this.indexing !== installed.generation) return;
+      if (index.length !== installed.count)
+        throw new Error(
+          "Incomplete local catalog. Reopen the binder or rebuild the catalog.",
+        );
+      this.update({ index, indexError: undefined });
+    } catch (error) {
+      if (this.indexing === installed.generation)
+        this.update({ indexError: String(error) });
+    } finally {
+      if (this.indexing === installed.generation) this.indexing = undefined;
+    }
   }
   init() {
     return (this.startup ??= this.cache

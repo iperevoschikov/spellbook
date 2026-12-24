@@ -9,6 +9,8 @@ import {
   type Printing,
 } from "../domain/collection";
 
+import type { CatalogEntry } from "../domain/catalog";
+
 const operators = {
   "=": (a: number, b: number) => a === b,
   "!=": (a: number, b: number) => a !== b,
@@ -61,6 +63,7 @@ export function search(
   text: string,
   sort: Sort = "name",
   descending = false,
+  catalog?: readonly CatalogEntry[],
 ) {
   const query = parseQuery(text);
   let rows: Iterable<Printing> = collection.byId.values();
@@ -86,6 +89,28 @@ export function search(
         results.push({ printing: p, finish, quantity });
     }
   }
+  if (catalog && text.trim() && query.quantities.every((test) => test(0))) {
+    for (const entry of catalog) {
+      if (query.set && entry.set !== query.set) continue;
+      if (query.name && !entry.normalizedName.includes(query.name)) continue;
+      const owned = collection.byId.get(entry.id);
+      let printing = owned;
+      for (const finish of selected) {
+        if (owned?.[finish] || !entry.finishes.includes(finish)) continue;
+        printing ??= {
+          scryfallId: entry.id,
+          oracleId: entry.oracleId,
+          name: entry.name,
+          set: entry.set,
+          collectorNumber: entry.number,
+          nonfoil: 0,
+          foil: 0,
+          etched: 0,
+        };
+        results.push({ printing, finish, quantity: 0 });
+      }
+    }
+  }
   return results.sort((a, b) => {
     const x = a.printing,
       y = b.printing;
@@ -100,7 +125,8 @@ export function search(
     return (
       (descending ? -primary : primary) ||
       compare(x.name, y.name) ||
-      compare(x.scryfallId, y.scryfallId)
+      compare(x.scryfallId, y.scryfallId) ||
+      finishes.indexOf(a.finish) - finishes.indexOf(b.finish)
     );
   });
 }

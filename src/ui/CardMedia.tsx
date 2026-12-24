@@ -145,7 +145,7 @@ function Detail({
               {finishes
                 .filter((f) => p[f])
                 .map((f) => `${p[f]} ${finishLabels[f]}`)
-                .join(", ")}
+                .join(", ") || "0 owned"}
             </p>
             {loading ? (
               "Loading card…"

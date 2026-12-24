@@ -26,6 +26,10 @@ export type CatalogPrinting = {
   paper: true;
 };
 export type CatalogCard = { printing: CatalogPrinting; rules: Rules };
+export type CatalogEntry = Pick<
+  CatalogPrinting,
+  "id" | "oracleId" | "set" | "number" | "finishes"
+> & { name: string; normalizedName: string };
 export type CatalogVersion = { updated: string; size: number; url: string };
 export type Installed = {
   generation: string;
@@ -35,6 +39,7 @@ export type Installed = {
 };
 
 export interface CatalogCache {
+  searchIndex(generation: string): Promise<CatalogEntry[]>;
   current(): Promise<Installed | undefined>;
   lookup(generation: string, ids: string[]): Promise<Map<string, CatalogCard>>;
   install(

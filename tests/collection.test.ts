@@ -137,6 +137,28 @@ describe("offline search", () => {
     expect(search(collection, "qty!=4 qty<=2")).toHaveLength(3);
     expect(search(collection, "s:zzz")).toEqual([]);
   });
+  it("includes only matching missing finishes, without duplicating owned rows", () => {
+    const catalog = [a, b].map((p) => ({
+      id: p.scryfallId,
+      oracleId: p.oracleId,
+      set: p.set,
+      number: p.collectorNumber,
+      name: p.name,
+      normalizedName: "thoughtseize",
+      finishes: ["nonfoil", "foil"],
+    }));
+    const find = (text: string) =>
+      search(collection, text, "name", false, catalog);
+    expect(find("   ")).toEqual(search(collection, ""));
+    expect(find("thought")).toHaveLength(5);
+    expect(find("s:2xm is:foil")).toEqual([
+      { printing: b, finish: "foil", quantity: 0 },
+    ]);
+    expect(find("s:ths qty=0")).toEqual([]);
+    expect(find("qty=0")).toEqual(find("s:2xm is:foil"));
+    expect(find("qty>0")).toEqual(search(collection, ""));
+    expect(find("is:etched")).toEqual(search(collection, "is:etched"));
+  });
   it("supports printing sorts and keeps distinct cards with identical names", () => {
     expect(search(collection, "", "quantity", true)[0]?.printing).toBe(a);
     expect(search(collection, "", "set")[0]?.printing).toBe(b);

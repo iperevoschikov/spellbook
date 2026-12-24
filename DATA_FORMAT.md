@@ -25,6 +25,10 @@ Setting Foil to zero leaves the Regular result and writes `3,0,0` to the
 same row. Removing the last Regular copy removes the row. The edit lock is
 shared by open tabs and is never written to the file.
 
+Zero-count catalog results exist only in the search view. Adding a first
+copy creates a row with the catalog's printing UUID, Oracle UUID, set,
+collector number and English name. Adding another finish updates that row.
+
 Counts are nonnegative decimal integers within JavaScript's safe integer
 range, including totals. A header alone represents an empty collection.
 The reader skips empty lines and rejects invalid records, duplicates and

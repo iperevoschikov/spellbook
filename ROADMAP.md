@@ -21,7 +21,10 @@
 - [x] Split results by finish and share a read/edit lock across each binder's tabs.
 - [x] Check finish editing, artwork, full previews and offline text in isolated Chromium and WebKit sessions.
 - [ ] Complete the [manual checks](README.md) in Obsidian desktop and on iPhone, including offline reopen and the shared edit lock.
-- [ ] 2.4 Manage sets and add new printings.
+- [x] 2.4.1 Add missing printings and finishes through filtered Table and Gallery views.
+- [x] 2.4.2 Browse sets with `s:CODE`, sort by collector number and filter owned or missing finishes with `qty`.
+- [ ] 2.4.3 Add set lookup by name, rarity filtering, number navigation and completion statistics.
+- [ ] 2.4.4 Support keyboard navigation and fast sequential entry.
 - [ ] 2.5 TopDecked import with preview and integrity checks.
 
 ## Later milestones

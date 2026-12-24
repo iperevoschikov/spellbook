@@ -27,7 +27,7 @@ export function Quantity({
   function commit(count: number) {
     setDraft(undefined);
     try {
-      store.setQuantity(p.scryfallId, finish, count);
+      store.setQuantity(p, finish, count);
       setError("");
     } catch (error) {
       setError(String(error));
@@ -38,7 +38,7 @@ export function Quantity({
     const state = store.snapshot();
     if (state.status !== "ready") return;
     const current = state.collection.byId.get(p.scryfallId);
-    if (current) commit(Math.max(0, current[finish] + delta));
+    commit(Math.max(0, (current?.[finish] ?? 0) + delta));
   }
   return (
     <div className="spellbook-quantity">
