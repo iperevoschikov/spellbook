@@ -1,6 +1,7 @@
 import {
   compare,
-  copies,
+  finishes,
+  type Finish,
   natural,
   normalize,
   printingOrder,
@@ -19,7 +20,7 @@ const operators = {
 
 export function parseQuery(text: string) {
   const names: string[] = [];
-  const finishes: ("nonfoil" | "foil" | "etched")[] = [];
+  const finishes: Finish[] = [];
   const quantities: ((value: number) => boolean)[] = [];
   let set: string | undefined;
   for (const token of normalize(text).match(/(?:[^\s"]+|"[^"]*")+/g) ?? []) {
@@ -28,9 +29,7 @@ export function parseQuery(text: string) {
       continue;
     }
     if (/^(?:c|id|mv|t|o|r|f)[:<>=!]/.test(token))
-      throw new Error(
-        `Filter ${token} requires a Scryfall catalog, unavailable in this version.`,
-      );
+      throw new Error(`Advanced catalog filter ${token} is not supported yet.`);
     if (/^s:[a-z0-9]+$/.test(token)) {
       if (set) throw new Error("Specify a single set.");
       set = token.slice(2).toUpperCase();
@@ -55,33 +54,11 @@ export function parseQuery(text: string) {
   return { name: names.join(" "), set, finishes, quantities };
 }
 
-export type Result = {
-  first: Printing;
-  printings: Printing[];
-  quantity: number;
-};
 export type Sort = "name" | "quantity" | "set" | "number";
-
-export function aggregate(
-  rows: Iterable<Printing>,
-  grouped: boolean,
-): Result[] {
-  const groups = new Map<string, Result>();
-  for (const p of rows) {
-    const key = grouped ? p.oracleId : p.scryfallId;
-    const group = groups.get(key);
-    if (group) {
-      group.printings.push(p);
-      group.quantity += copies(p);
-    } else groups.set(key, { first: p, printings: [p], quantity: copies(p) });
-  }
-  return Array.from(groups.values());
-}
 
 export function search(
   collection: Collection,
   text: string,
-  grouped = true,
   sort: Sort = "name",
   descending = false,
 ) {
@@ -95,19 +72,23 @@ export function search(
     }
     rows = matches;
   }
-  if ((query.set && query.name) || query.finishes.length) {
-    rows = Array.from(rows).filter(
-      (p) =>
-        (!query.set || !query.name || normalize(p.name).includes(query.name)) &&
-        query.finishes.every((finish) => p[finish] > 0),
-    );
-  }
-  const results = aggregate(rows, grouped).filter((r) =>
-    query.quantities.every((test) => test(r.quantity)),
+  const results: { printing: Printing; finish: Finish; quantity: number }[] =
+    [];
+  const selected = finishes.filter((f) =>
+    query.finishes.every((filter) => filter === f),
   );
+  for (const p of rows) {
+    if (query.set && query.name && !normalize(p.name).includes(query.name))
+      continue;
+    for (const finish of selected) {
+      const quantity = p[finish];
+      if (quantity && query.quantities.every((test) => test(quantity)))
+        results.push({ printing: p, finish, quantity });
+    }
+  }
   return results.sort((a, b) => {
-    const x = a.first,
-      y = b.first;
+    const x = a.printing,
+      y = b.printing;
     const primary =
       sort === "quantity"
         ? a.quantity - b.quantity

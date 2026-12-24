@@ -13,7 +13,14 @@
 
 - 2.1 Skipped by request: dedicated sync, conflict resolution and automatic backups. Versioning is managed in Git outside the plugin.
 - [x] 2.2 Edit existing printing quantities, remove empty rows, undo and autosave from search.
-- [ ] 2.3 Scryfall catalog and offline cache.
+- [x] 2.3.1 Measure real Scryfall bulk conversion, size and memory.
+- [x] 2.3.2 Add a streamed local catalog, manual refresh and weekly version checks.
+- [x] 2.3.3 Add opt-in thumbnails, hover preview, offline rules and face switching.
+- [x] 2.3.4 Add Gallery with the same filters, pagination and editing as Table.
+- [x] Show individual printings throughout the collection and remove the grouping preference.
+- [x] Split results by finish and share a read/edit lock across each binder's tabs.
+- [x] Check finish editing, artwork, full previews and offline text in isolated Chromium and WebKit sessions.
+- [ ] Complete the [manual checks](README.md) in Obsidian desktop and on iPhone, including offline reopen and the shared edit lock.
 - [ ] 2.4 Manage sets and add new printings.
 - [ ] 2.5 TopDecked import with preview and integrity checks.
 

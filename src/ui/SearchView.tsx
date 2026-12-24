@@ -8,57 +8,31 @@ import {
 } from "react";
 import { search, type Sort } from "../application/search";
 import type { CollectionStore } from "../application/store";
-import type { Printing } from "../domain/collection";
-import { Edition } from "./Edition";
+import { Edition, Quantity } from "./Edition";
+import type { Catalog } from "../application/catalog";
+import { CardImage, CardName, MediaProvider } from "./CardMedia";
+import { CatalogPanel } from "./CatalogPanel";
 
 const pageSize = 50;
 
-function Card({
-  name,
-  rows,
-  store,
-}: {
-  name: string;
-  rows: Printing[];
-  store: CollectionStore;
-}) {
-  const [open, setOpen] = useState(false);
-  const [limit, setLimit] = useState(pageSize);
-  return (
-    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>{name}</summary>
-      {open &&
-        rows
-          .slice(0, limit)
-          .map((p) => (
-            <Edition key={p.scryfallId} printing={p} store={store} />
-          ))}
-      {open && rows.length > limit && (
-        <button onClick={() => setLimit(limit + pageSize)}>
-          More printings
-        </button>
-      )}
-    </details>
-  );
-}
-
 export function SearchView({
   store,
-  initialGrouping,
+  catalog,
 }: {
   store: CollectionStore;
-  initialGrouping: boolean;
+  catalog?: Catalog;
 }) {
   const state = useSyncExternalStore(store.subscribe, store.snapshot);
   const [query, setQuery] = useState("");
-  const [grouped, setGrouped] = useState(initialGrouping);
   const [sort, setSort] = useState<Sort>("name");
   const [descending, setDescending] = useState(false);
   const [page, setPage] = useState(0);
+  const [gallery, setGallery] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
   const collection = state.status === "ready" ? state.collection : undefined;
+  const editing = state.status === "ready" && state.editing;
   useLayoutEffect(() => {
     // Removing the focused printing should leave keyboard undo available.
     const root = section.current;
@@ -77,24 +51,25 @@ export function SearchView({
   const result = useMemo(() => {
     if (!collection) return null;
     try {
-      return search(collection, query, grouped, sort, descending);
+      return search(collection, query, sort, descending);
     } catch (error) {
       return String(error);
     }
-  }, [collection, query, grouped, sort, descending]);
+  }, [collection, query, sort, descending]);
   const rows = Array.isArray(result) ? result : [];
   const pages = Math.ceil(rows.length / pageSize);
+  const visible = rows.slice(page * pageSize, (page + 1) * pageSize);
   useEffect(() => {
     setPage(0);
-  }, [query, grouped, sort, descending]);
+  }, [query, sort, descending]);
   useEffect(() => {
     if (collection && page >= pages) setPage(Math.max(0, pages - 1));
   }, [collection, page, pages]);
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0;
-  }, [query, grouped, sort, descending, page]);
+  }, [query, sort, descending, page, gallery]);
 
-  return (
+  const content = (
     <section
       className="spellbook"
       tabIndex={-1}
@@ -105,6 +80,7 @@ export function SearchView({
       onKeyDown={(event) => {
         if (
           state.status !== "ready" ||
+          !editing ||
           !state.canUndo ||
           (event.key.toLowerCase() !== "z" && event.code !== "KeyZ") ||
           !(event.ctrlKey || event.metaKey) ||
@@ -130,12 +106,12 @@ export function SearchView({
       />
       <div className="spellbook-controls">
         <select
-          aria-label="Grouping"
-          value={grouped ? "card" : "printing"}
-          onChange={(event) => setGrouped(event.target.value === "card")}
+          aria-label="View"
+          value={gallery ? "gallery" : "table"}
+          onChange={(e) => setGallery(e.target.value === "gallery")}
         >
-          <option value="card">Group by card</option>
-          <option value="printing">Show individual printings</option>
+          <option value="table">Table</option>
+          <option value="gallery">Gallery</option>
         </select>
         <select
           aria-label="Sort by"
@@ -167,7 +143,7 @@ export function SearchView({
           {typeof result === "string" && result}
           {Array.isArray(result) &&
             (rows.length
-              ? `${rows.length} ${grouped ? "cards" : "printings"}`
+              ? `${rows.length} printing${rows.length === 1 ? "" : "s"}`
               : state.status === "ready" && !state.collection.total
                 ? "Collection is empty."
                 : "No matches. Try a shorter name or remove a filter.")}
@@ -184,8 +160,36 @@ export function SearchView({
                       ? "Saved"
                       : ""}
               </span>
-              <button disabled={!state.canUndo} onClick={() => store.undo()}>
-                Undo
+              {editing && (
+                <button disabled={!state.canUndo} onClick={() => store.undo()}>
+                  Undo
+                </button>
+              )}
+              <button
+                aria-label={editing ? "Lock collection" : "Unlock collection"}
+                title={editing ? "Lock collection" : "Unlock collection"}
+                onClick={() => store.setEditing(!editing)}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <rect x="4" y="10" width="16" height="12" rx="2" />
+                  <path
+                    d={
+                      editing
+                        ? "M7 10V7a5 5 0 0 1 10 0"
+                        : "M7 10V7a5 5 0 0 1 10 0v3"
+                    }
+                  />
+                </svg>
+                {editing ? "Editing" : "Read only"}
               </button>
             </>
           ) : (
@@ -199,38 +203,70 @@ export function SearchView({
         </div>
       )}
       <div className="spellbook-scroll" ref={scroll}>
-        {rows.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>Card</th>
-                <th>Owned</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows
-                .slice(page * pageSize, (page + 1) * pageSize)
-                .map(({ first, quantity, printings }) => (
-                  <tr key={grouped ? first.oracleId : first.scryfallId}>
+        {catalog && (
+          <CatalogPanel catalog={catalog} compact gallery={gallery} />
+        )}
+        {gallery ? (
+          <div className="spellbook-gallery">
+            {visible.map(({ printing: p, finish }) => (
+              <article key={`${p.scryfallId}:${finish}`}>
+                <CardImage printing={p} tile />
+                <div className="spellbook-caption">
+                  <strong>{p.name}</strong>
+                  {!editing && <span>×{p[finish]}</span>}
+                </div>
+                <div className="spellbook-tile-meta">
+                  <Edition
+                    printing={p}
+                    finish={finish}
+                    store={store}
+                    editing={editing}
+                  />
+                </div>
+                {editing && (
+                  <Quantity printing={p} finish={finish} store={store} />
+                )}
+              </article>
+            ))}
+          </div>
+        ) : (
+          rows.length > 0 && (
+            <table>
+              <thead>
+                <tr>
+                  <th>Card</th>
+                  <th>Owned</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map(({ printing: p, finish }) => (
+                  <tr key={`${p.scryfallId}:${finish}`}>
                     <td>
-                      {grouped ? (
-                        <Card
-                          name={first.name}
-                          rows={printings}
-                          store={store}
-                        />
+                      <div className="spellbook-edition">
+                        <CardImage printing={p} />
+                        <div className="spellbook-printing-data">
+                          <CardName printing={p} />
+                          <Edition
+                            printing={p}
+                            finish={finish}
+                            store={store}
+                            editing={editing}
+                          />
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      {editing ? (
+                        <Quantity printing={p} finish={finish} store={store} />
                       ) : (
-                        <>
-                          {first.name}
-                          <Edition printing={first} store={store} />
-                        </>
+                        <span className="spellbook-owned">{p[finish]}</span>
                       )}
                     </td>
-                    <td>{quantity}</td>
                   </tr>
                 ))}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          )
         )}
       </div>
       {pages > 1 && (
@@ -250,5 +286,10 @@ export function SearchView({
         </div>
       )}
     </section>
+  );
+  return catalog ? (
+    <MediaProvider catalog={catalog}>{content}</MediaProvider>
+  ) : (
+    content
   );
 }

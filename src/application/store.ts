@@ -13,6 +13,7 @@ type Snapshot =
   | {
       status: "ready";
       collection: Collection;
+      editing: boolean;
       pending?: boolean;
       saveError?: string;
       canUndo?: boolean;
@@ -37,8 +38,13 @@ export class CollectionStore {
     return this.state.status === "ready" && !!this.state.pending;
   }
 
-  setQuantity(id: string, finish: Finish, count: number) {
+  setEditing(editing: boolean) {
     if (!this.write || this.state.status !== "ready") return;
+    this.publish({ ...this.state, editing });
+  }
+
+  setQuantity(id: string, finish: Finish, count: number) {
+    if (this.state.status !== "ready" || !this.state.editing) return;
     const previous = this.state.collection.byId.get(id);
     if (!previous || previous[finish] === count) return;
     const next = replacePrinting(
@@ -51,7 +57,7 @@ export class CollectionStore {
   }
 
   undo() {
-    if (this.state.status !== "ready") return;
+    if (this.state.status !== "ready" || !this.state.editing) return;
     const previous = this.history.pop();
     if (previous)
       this.changed(replacePrinting(this.state.collection, previous));
@@ -63,6 +69,7 @@ export class CollectionStore {
     this.publish({
       status: "ready",
       collection,
+      editing: true,
       pending: true,
       canUndo: this.history.length > 0,
     });
@@ -120,7 +127,11 @@ export class CollectionStore {
     try {
       const rows = await this.read();
       if (version !== this.version) return;
-      this.publish({ status: "ready", collection: indexCollection(rows) });
+      this.publish({
+        status: "ready",
+        collection: indexCollection(rows),
+        editing: false,
+      });
     } catch (error) {
       if (version === this.version)
         this.publish({ status: "error", message: String(error) });

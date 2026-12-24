@@ -4,6 +4,153 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { CollectionStore } from "../src/application/store";
 import { SearchView } from "../src/ui/SearchView";
+import { Catalog } from "../src/application/catalog";
+import { sample } from "../scripts/sample";
+import type { CatalogCard } from "../src/domain/catalog";
+
+it("keeps image loading opt-in and uses the selected printing in both layouts", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const store = new CollectionStore(async () => sample);
+  const cards = new Map<string, CatalogCard>();
+  for (const p of sample) {
+    const url = `https://cards.scryfall.io/${p.scryfallId}`;
+    cards.set(p.scryfallId, {
+      printing: {
+        id: p.scryfallId,
+        oracleId: p.oracleId,
+        set: p.set,
+        setName: "Demo",
+        number: p.collectorNumber,
+        finishes: ["foil"],
+        rarity: "rare",
+        paper: true,
+        images: [
+          {
+            art: url + "/art",
+            grid: url + "/grid",
+            display: url + "/display",
+          },
+        ],
+      },
+      rules: { name: p.name, identity: [], legalities: { pioneer: "legal" } },
+    });
+  }
+  const lookup = vi.fn(async () => cards);
+  const catalog = new Catalog(
+    {
+      current: async () => ({
+        installed: 1,
+        generation: "demo",
+        updated: "2026-01-01",
+        count: 3,
+      }),
+      lookup,
+      install: vi.fn(),
+      clear: vi.fn(),
+      close: vi.fn(),
+    },
+    { latest: vi.fn(), download: vi.fn() },
+  );
+  async function select(label: string, value: string) {
+    const element = host.querySelector<HTMLSelectElement>(
+      `select[aria-label="${label}"]`,
+    )!;
+    await act(async () => {
+      element.value = value;
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  try {
+    await act(async () =>
+      root.render(<SearchView store={store} catalog={catalog} />),
+    );
+    expect(host.querySelectorAll("img")).toHaveLength(0);
+    await act(async () => catalog.setImages(true));
+    expect(host.querySelector('[aria-label="Grouping"]')).toBeNull();
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(6);
+    expect(host.querySelector('[aria-label="Unlock collection"]')).toBeNull();
+    expect(host.querySelector("[role=status]")?.textContent).toBe(
+      "6 printings",
+    );
+    expect(
+      host.querySelectorAll('.spellbook-thumb img[src$="/art"]'),
+    ).toHaveLength(6);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    await select("View", "gallery");
+    expect(host.querySelectorAll("article")).toHaveLength(6);
+    expect(host.textContent).toContain("×3");
+    expect(host.textContent).toContain("×2");
+    const images = Array.from(host.querySelectorAll("article img"), (img) =>
+      img.getAttribute("src"),
+    );
+    expect(images.sort()).toEqual(
+      sample
+        .flatMap((p) =>
+          Array(2).fill(`https://cards.scryfall.io/${p.scryfallId}/grid`),
+        )
+        .sort(),
+    );
+    await act(async () => {
+      host.querySelector("img")!.dispatchEvent(new Event("error"));
+    });
+    expect(host.querySelectorAll("img")).toHaveLength(5);
+    await act(async () => catalog.setImages(false));
+    expect(host.querySelectorAll("img")).toHaveLength(0);
+    await act(async () => catalog.run("clear"));
+    expect(host.querySelectorAll("article")).toHaveLength(6);
+    expect(host.textContent).toContain("Download catalog");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("shares the lock across views and adds or removes only the chosen finish", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const write = vi.fn().mockResolvedValue(undefined);
+  const p = sample[0]!;
+  const store = new CollectionStore(async () => [p], write);
+  try {
+    await act(async () =>
+      root.render(
+        <>
+          <SearchView store={store} />
+          <SearchView store={store} />
+        </>,
+      ),
+    );
+    const click = async (label: string) =>
+      act(async () =>
+        host
+          .querySelector<HTMLButtonElement>(`button[aria-label^="${label}"]`)!
+          .click(),
+      );
+    await click("Unlock collection");
+    expect(host.querySelectorAll(".spellbook-quantity")).toHaveLength(4);
+    await click("Decrease Foil");
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(2);
+    await act(async () => {
+      const select = host.querySelector<HTMLSelectElement>("tbody select")!;
+      select.value = "etched";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await click("Lock collection");
+    expect(host.querySelectorAll(".spellbook-quantity")).toHaveLength(0);
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(4);
+    await act(async () => store.flush());
+    expect(write).toHaveBeenLastCalledWith([{ ...p, foil: 0, etched: 1 }]);
+  } finally {
+    await act(async () => root.unmount());
+    await store.flush();
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
 
 it("edits a printing in place, validates typing, deletes the last copy and supports scoped undo", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -52,16 +199,18 @@ it("edits a printing in place, validates typing, deletes the last copy and suppo
     });
   }
   try {
-    await act(async () =>
-      root.render(<SearchView store={store} initialGrouping={true} />),
-    );
-    const details = host.querySelector("details")!;
-    await act(async () => {
-      details.open = true;
-      details.dispatchEvent(new Event("toggle"));
-    });
-    await act(async () => button("Edit").click());
+    await act(async () => root.render(<SearchView store={store} />));
+    expect(host.querySelector("tbody details")).toBeNull();
+    expect(field()).toBeNull();
+    await act(async () => button("Read only").click());
     await act(async () => button("+").click());
+    await act(async () => button("Editing").click());
+    expect(field()).toBeNull();
+    await act(async () => {
+      key(host.querySelector("section")!, "z", true);
+    });
+    expect(host.querySelector("td:last-child")?.textContent).toBe("2");
+    await act(async () => button("Read only").click());
     expect(field().value).toBe("2");
     await type("-5");
     await act(async () => {
@@ -80,8 +229,7 @@ it("edits a printing in place, validates typing, deletes the last copy and suppo
     await act(async () => {
       key(field(), "Enter");
     });
-    expect(host.querySelector("td:last-child")?.textContent).toBe("4");
-    expect(details.open).toBe(true);
+    expect(field().value).toBe("4");
     await act(async () => {
       key(host.querySelector("input[type=search]")!, "z", true);
     });
@@ -94,9 +242,9 @@ it("edits a printing in place, validates typing, deletes the last copy and suppo
     await act(async () => {
       key(document.activeElement!, "z", true);
     });
-    expect(host.querySelector("td:last-child")?.textContent).toBe("4");
+    expect(field().value).toBe("4");
     await act(async () => button("Undo").click());
-    expect(host.querySelector("td:last-child")?.textContent).toBe("2");
+    expect(field().value).toBe("2");
   } finally {
     await act(async () => root.unmount());
     await store.flush();

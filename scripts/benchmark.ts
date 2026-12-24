@@ -1,5 +1,5 @@
 import { fixture } from "./fixture";
-import { aggregate, search } from "../src/application/search";
+import { search } from "../src/application/search";
 import {
   indexCollection,
   replacePrinting,
@@ -35,5 +35,5 @@ measure("Edit quantity", () =>
 );
 measure("Name", () => search(collection, "dragon"));
 measure("Combined", () => search(collection, "dragon is:foil qty>=2"));
-measure("All printings", () => search(collection, "", false));
-measure("Oracle aggregation", () => aggregate(collection.byId.values(), true));
+measure("All printings", () => search(collection, ""));
+measure("Quantity sort", () => search(collection, "", "quantity", true));

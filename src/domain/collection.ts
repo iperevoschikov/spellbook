@@ -67,7 +67,13 @@ export function indexCollection(rows: readonly Printing[]) {
 
 export type Collection = ReturnType<typeof indexCollection>;
 
-export type Finish = "nonfoil" | "foil" | "etched";
+export const finishes = ["nonfoil", "foil", "etched"] as const;
+export type Finish = (typeof finishes)[number];
+export const finishLabels = {
+  nonfoil: "Regular",
+  foil: "Foil",
+  etched: "Etched",
+};
 
 export function withQuantity(
   p: Printing,

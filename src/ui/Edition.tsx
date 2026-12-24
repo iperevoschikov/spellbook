@@ -1,16 +1,27 @@
-import { memo, useState } from "react";
+import { useState } from "react";
 import type { CollectionStore } from "../application/store";
-import type { Finish, Printing } from "../domain/collection";
+import {
+  finishes,
+  finishLabels,
+  type Finish,
+  type Printing,
+} from "../domain/collection";
 
-const labels = { nonfoil: "Regular", foil: "Foil", etched: "Etched" };
-const finishes = Object.keys(labels) as Finish[];
+type Props = {
+  printing: Printing;
+  finish: Finish;
+  store: CollectionStore;
+  editing: boolean;
+};
 
-type Props = { printing: Printing; store: CollectionStore };
-
-function Quantity({ printing: p, store, finish }: Props & { finish: Finish }) {
+export function Quantity({
+  printing: p,
+  store,
+  finish,
+}: Omit<Props, "editing">) {
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState("");
-  const label = labels[finish];
+  const label = finishLabels[finish];
   const value = p[finish];
   const description = `${label} for ${p.name} ${p.set} #${p.collectorNumber}`;
   function commit(count: number) {
@@ -31,7 +42,6 @@ function Quantity({ printing: p, store, finish }: Props & { finish: Finish }) {
   }
   return (
     <div className="spellbook-quantity">
-      <span>{label}</span>
       <div>
         <button
           aria-label={`Decrease ${description}`}
@@ -78,31 +88,44 @@ function Quantity({ printing: p, store, finish }: Props & { finish: Finish }) {
   );
 }
 
-export const Edition = memo(function Edition({ printing: p, store }: Props) {
-  const [editing, setEditing] = useState(false);
+export function Edition({ printing: p, finish, store, editing }: Props) {
+  const missing = finishes.filter((f) => !p[f]);
+  const [error, setError] = useState("");
   return (
-    <div className="spellbook-edition">
+    <>
       <strong>
         {p.set} #{p.collectorNumber}
       </strong>
       <span>
-        {finishes
-          .filter((f) => p[f] > 0)
-          .map((f) => `${p[f]} ${labels[f].toLowerCase()}`)
-          .join(", ")}
+        {editing && missing.length ? (
+          <select
+            aria-label={`Add finish for ${p.name} ${p.set} #${p.collectorNumber}`}
+            value=""
+            onChange={(e) => {
+              const next = missing.find((f) => f === e.target.value);
+              if (!next) return;
+              try {
+                store.setQuantity(p.scryfallId, next, 1);
+                setError("");
+              } catch (err) {
+                setError(String(err));
+              }
+            }}
+          >
+            <option value="" disabled>
+              {finishLabels[finish]}
+            </option>
+            {missing.map((f) => (
+              <option key={f} value={f}>
+                Add {finishLabels[f]}
+              </option>
+            ))}
+          </select>
+        ) : (
+          finishLabels[finish]
+        )}
+        {error && <span role="alert">{error}</span>}
       </span>
-      {store.editable && (
-        <button aria-expanded={editing} onClick={() => setEditing(!editing)}>
-          {editing ? "Done" : "Edit"}
-        </button>
-      )}
-      {editing && (
-        <div className="spellbook-finishes">
-          {finishes.map((finish) => (
-            <Quantity key={finish} finish={finish} printing={p} store={store} />
-          ))}
-        </div>
-      )}
-    </div>
+    </>
   );
-});
+}

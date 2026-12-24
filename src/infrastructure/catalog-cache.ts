@@ -1,0 +1,157 @@
+import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { legacyArtUrl } from "./scryfall";
+import type {
+  CatalogCache,
+  CatalogCard,
+  CatalogPrinting,
+  CatalogVersion,
+  Installed,
+  Rules,
+} from "../domain/catalog";
+
+interface Schema extends DBSchema {
+  meta: { key: string; value: Installed };
+  printings: { key: [string, string]; value: Stored };
+  rules: { key: [string, string]; value: Rules };
+}
+
+// Keep reversible and alternate face layouts distinct from their ordinary printings.
+export function rulesKey({ printing, rules }: CatalogCard) {
+  return printing.oracleId + ":" + rules.name;
+}
+
+type Stored = CatalogPrinting & { rule: string };
+
+export class LocalCatalog implements CatalogCache {
+  private connection?: Promise<IDBPDatabase<Schema>>;
+  private db() {
+    return (this.connection ??= openDB<Schema>("mtg-spellbook-catalog", 1, {
+      upgrade(db) {
+        db.createObjectStore("meta");
+        db.createObjectStore("printings");
+        db.createObjectStore("rules");
+      },
+      blocking: () => this.close(),
+      terminated: () => {
+        this.connection = undefined;
+      },
+    }).catch((error) => {
+      this.connection = undefined;
+      throw error;
+    }));
+  }
+  close() {
+    void this.connection?.then(
+      (db) => db.close(),
+      () => {},
+    );
+    this.connection = undefined;
+  }
+  async current() {
+    return (await this.db()).get("meta", "active");
+  }
+
+  async lookup(generation: string, ids: string[]) {
+    const db = await this.db();
+    const tx = db.transaction(["printings", "rules"]);
+    const found = new Map<string, CatalogCard>();
+    await Promise.all([
+      tx.done,
+      ...ids.map(async (id) => {
+        const printing = await tx
+          .objectStore("printings")
+          .get([generation, id]);
+        if (!printing) return;
+        for (const image of printing.images) {
+          if (
+            !image.art &&
+            "thumb" in image &&
+            typeof image.thumb === "string"
+          ) {
+            image.art = legacyArtUrl(image.thumb);
+          }
+        }
+        const rules = await tx
+          .objectStore("rules")
+          .get([generation, printing.rule]);
+        if (rules) found.set(id, { printing, rules });
+      }),
+    ]);
+    return found;
+  }
+
+  async install(
+    version: CatalogVersion,
+    batches: AsyncIterable<CatalogCard[]>,
+    signal: AbortSignal,
+  ) {
+    const db = await this.db();
+    const generation = crypto.randomUUID();
+    const seen = new Set<string>();
+    let count = 0;
+    try {
+      for await (const batch of batches) {
+        signal.throwIfAborted();
+        const tx = db.transaction(["printings", "rules"], "readwrite");
+        const writes: Promise<unknown>[] = [tx.done];
+        for (const card of batch) {
+          const rule = rulesKey(card);
+          const value = { ...card.printing, rule };
+          writes.push(
+            tx.objectStore("printings").add(value, [generation, value.id]),
+          );
+          if (!seen.has(rule)) {
+            seen.add(rule);
+            writes.push(
+              tx.objectStore("rules").add(card.rules, [generation, rule]),
+            );
+          }
+          count++;
+        }
+        await Promise.all(writes);
+      }
+      signal.throwIfAborted();
+      if (!count) throw new Error("No paper printings found.");
+      const installed = {
+        generation,
+        updated: version.updated,
+        installed: Date.now(),
+        count,
+      };
+      const tx = db.transaction("meta", "readwrite");
+      const old = await tx.store.get("active");
+      if (
+        signal.aborted ||
+        (old && Date.parse(old.updated) > Date.parse(version.updated))
+      ) {
+        await tx.done;
+        throw new Error("Catalog update superseded.");
+      }
+      await Promise.all([tx.store.put(installed, "active"), tx.done]);
+      if (old) await this.remove(db, old.generation).catch(() => {});
+      return installed;
+    } catch (error) {
+      await this.remove(db, generation).catch(() => {});
+      throw error;
+    }
+  }
+  private async remove(db: IDBPDatabase<Schema>, generation: string) {
+    const range = IDBKeyRange.bound([generation], [generation, []]);
+    const tx = db.transaction(["printings", "rules"], "readwrite");
+    await Promise.all([
+      tx.objectStore("printings").delete(range),
+      tx.objectStore("rules").delete(range),
+      tx.done,
+    ]);
+  }
+  async clear() {
+    const db = await this.db();
+    const tx = db.transaction(["meta", "printings", "rules"], "readwrite");
+    await Promise.all([
+      tx.done,
+      tx.objectStore("meta").clear(),
+      tx.objectStore("rules").clear(),
+      tx.objectStore("printings").clear(),
+    ]);
+  }
+}

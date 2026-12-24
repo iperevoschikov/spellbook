@@ -396,23 +396,10 @@ Spellbook: Search collection
 Поддержать мгновенный поиск по части названия карты
 без учёта регистра.
 
-По умолчанию группировать разные издания одной игровой карты
-по Oracle ID и показывать суммарное количество экземпляров.
-
-При раскрытии строки показывать конкретные издания,
-collector number и количество каждого finish.
-
-Пример:
-
-Thoughtseize — 6
-
-- THS #107 — 4 regular.
-- 2XM #109 — 1 regular, 1 foil.
-
-Предусмотреть переключение между режимами:
-
-- Group by card.
-- Show individual printings.
+Show one result per owned Scryfall ID and finish in Table and Gallery.
+Display the set, collector number, finish and its quantity. Filter and sort
+each finish independently. Open each binder locked. A shared lock toggles
+editing across its tabs, showing minus and plus buttons beside each count.
 
 Поддержать сортировку по:
 
@@ -995,7 +982,6 @@ Spellbook: Import TopDecked collection
 - Root directory.
 - Default deck format.
 - Default deck status.
-- Search result grouping.
 - Показывать или скрывать отсутствующие finishes.
 - Информация о состоянии справочника Scryfall.
 - Дата последнего обновления справочника.
@@ -1070,7 +1056,7 @@ Spellbook: Import TopDecked collection
 - Парсинг поисковых запросов.
 - Фильтрацию коллекции.
 - Комбинирование нескольких фильтров.
-- Группировку по Oracle ID.
+- Separate results for printings with the same Oracle ID.
 - Работу поиска без справочника.
 - Обработку некорректных выражений.
 
@@ -1174,7 +1160,6 @@ Unit-тесты не должны зависеть от доступности �
 - Генератор тестовых данных.
 - Поиск по названию.
 - Поиск по сету, количеству и finish.
-- Группировка по Oracle ID.
 - Отображение конкретных изданий.
 - Рабочее представление Obsidian.
 - Адаптивный интерфейс поиска.

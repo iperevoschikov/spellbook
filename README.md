@@ -1,7 +1,9 @@
 # Spellbook
 
 Search a physical Magic: The Gathering collection and edit quantities offline
-in Obsidian. Version 0.2.0 works without a Scryfall download, account or network.
+in Obsidian. Spellbook 0.3.4 shows each owned finish separately in **Table**
+and **Gallery**. Use the lock to switch between reading and editing a binder.
+Basic search and editing work without an account, download or network.
 Adding new printings, TopDecked imports and decks are on the [roadmap](ROADMAP.md).
 
 ## Try it in an isolated vault
@@ -13,35 +15,80 @@ npm ci
 npm run demo
 ```
 
-This builds the plugin and creates `test-vault/` with 30,000 synthetic
-printings. It refuses to overwrite an existing CSV or plugin file. For a fresh
+This builds the plugin and creates `test-vault/` with a 30,000-row synthetic
+collection, a small trades binder and a gallery sample. It refuses to
+overwrite an existing binder or plugin file. For a fresh
 demo, move the old test vault aside first.
 
 1. In Obsidian choose **Open folder as vault** and select `test-vault`.
 2. Under **Settings → Community plugins**, enable community plugins and switch
    on **Spellbook**. Reload Obsidian if the plugin list needs refreshing.
 3. Disconnect from the network. Run **Spellbook: Search collection** or use
-   the open-book ribbon icon. An empty query shows 10,000 groups, 50 per page.
-4. Type `thought`. Expand **Thoughtseize**: 7 copies across 2XM (2), AKR (1)
-   and THS (4). `thought qty>4` matches the group. Switch to **Show individual
-   printings** and the same query returns no rows.
-5. Try `s:ths is:foil qty>=4` in either mode. Expect THS #107, 3 regular and
-   1 foil. Try `is:etched`, reverse the quantity sort and page through results.
+   the open-book ribbon icon. Expect 41,765 results, 50 per page.
+4. Type `thought`. Expect five rows: Regular and Foil for 2XM and THS,
+   plus AKR Foil. `thought qty>=4` returns no rows.
+5. Try `s:ths is:foil qty=1`. Expect THS #107 Foil.
+   Try `is:etched`, reverse the quantity sort and page through results.
 6. Try `qty=-1` and `f:pioneer` to check error messages. Clear the query,
    run **Spellbook: Reload collection** and verify that results return.
-7. Open the synthetic `Trades.mtgbinder`. Expand Thoughtseize, choose **Edit**
-   on THS #107 and increase Regular from 3 to 4. Expect 5 total. Wait for
-   **Saved**, reopen the file and verify the count. Enter 0 for Regular and
-   Foil. The row disappears. Use **Undo** twice to restore it, then set
-   Regular back to 3. Repeat in individual printing mode.
+7. Open the synthetic `Trades.mtgbinder`. Unlock it and increase THS #107
+   Regular from 3 to 4. Foil stays at 1. Wait for
+   **Saved**, reopen the file, verify the count and unlock. Enter 0 for Regular and
+   Foil. Each row disappears at zero. Use **Undo** twice to restore both, then set
+   Regular back to 3. Repeat in Gallery.
+
+## Card images, details and gallery
+
+1. In **Settings → Spellbook**, choose **Download catalog**, or use the
+   prompt in a binder. Allow about 56 MB of network traffic and at least
+   250 MB of free space for installation and future updates. The download
+   runs once per local browser storage area. It is optional on mobile.
+2. Enable **Load card images** in the same settings. This is off by default.
+   The catalog download contains public metadata only. Images are loaded
+   lazily from `cards.scryfall.io`; requests reveal which printings are
+   viewed to the image server. Binder contents and queries are never uploaded.
+3. Open `Gallery.mtgbinder` in the demo vault. It uses three real printing
+   IDs and invented counts. The large benchmark binder uses synthetic IDs
+   that have no matching images. **Table** uses landscape artwork for each
+   printing. Hover a name or artwork on desktop to preview the full card.
+   Click or tap the artwork for rules and a larger image. Try
+   **Turn over** on Delver of Secrets. With images off, use **Info**.
+4. Choose **Gallery**. Expect six tiles, including separate THS Thoughtseize
+   tiles for Regular (3) and Foil (1). Both views use the same lock, search,
+   sort and 50-result pages.
+5. Disconnect and reopen a card. Text remains available locally; uncached
+   artwork may be unavailable. Missing artwork never prevents editing.
+
+After installation Spellbook checks the public catalog version weekly while
+in use. **Spellbook: Refresh card catalog** downloads only a newer version.
+Settings show the installed date, source date, progress and cancellation,
+plus **Check for updates**, **Rebuild catalog** (force download) and
+**Clear catalog**. Updates leave the previous version usable on failure.
+Clearing the catalog affects the local cache only. Devices without IndexedDB
+or streaming decompression can still use basic search and editing.
+
+### Why do different versions show the same art?
+
+Table shows the illustration cropped from the front face. Gallery, desktop
+hover and the detail dialog show the full card, including the frame. Regular
+and Foil copies of the same printing share an image. Different collector
+numbers can also share an illustration. For example, *Fable of the Mirror-Breaker*
+in NEO #141 and extended-art #465 uses Joseph Meehan's illustration, while
+showcase #357 uses akio's. Open Gallery to compare the frames.
+
+If the full card looks wrong, compare the binder's `scryfall_id` with the
+printing on Scryfall. Spellbook looks up artwork by that ID, even when the
+name, set or collector number in the binder differs.
 
 ## Editing an existing printing
 
-Select **Edit** beside a printing in either search mode. Use **−** / **+**
-or type a nonnegative integer for Regular, Foil or Etched. Enter or leaving
-the field applies the value. Escape cancels the draft. **Done** collapses
-the controls. All three finishes are editable; availability checks need a
-future catalog. Setting all counts to zero removes that printing.
+Binders open in **Read only** mode. Click the lock to enable **Editing** in
+all tabs for that binder. Use **−** / **+** beside the count or type a
+nonnegative integer. Enter or leaving the field applies the value. Escape
+cancels the draft. Use the finish menu to add one copy of a missing finish.
+The menu does not check catalog availability. Zero removes just that finish;
+the last removal deletes the CSV row. Lock again to hide controls and disable
+undo. Pending edits still save. Reloading the binder locks it automatically.
 
 Use **Undo** or Cmd/Ctrl+Z inside the view to revert up to 100 changes,
 including deletions. Text inputs keep their own keyboard undo. History is
@@ -86,15 +133,20 @@ author and description before moving any old plugin folder.
 on macOS or Windows. Enable the plugin as above. Put a [compatible CSV](DATA_FORMAT.md)
 at `MTG/Collection.mtgbinder`. To use another folder, set **Settings → Spellbook →
 Root directory** and press **Apply**. This changes the lookup path only.
-The grouping preference applies to newly opened search tabs. Assign shortcuts
-under **Settings → Hotkeys**.
+Assign shortcuts under **Settings → Hotkeys**.
+
+To upgrade, replace the same three files and reload the plugin. Keep
+`data.json` and your binders. Version 0.3.4 reads existing binders and
+catalogs without migration. The old grouping preference is ignored.
 
 For iPhone, prepare a separate vault in the Obsidian iCloud Drive folder on
 macOS. Copy the same plugin folder and CSV into that vault. Wait for iCloud to
 download both, open the vault in Obsidian Mobile and enable Spellbook there.
+Download the optional catalog on the phone as well. iCloud syncs vault files;
+the catalog and browser image cache stay on each device.
 If the phone uses a separate configuration folder, install the plugin in its
 `plugins/mtg-spellbook/` subfolder too. Keep files downloaded for offline use.
-Test the ribbon and expandable rows in portrait mode. Keyboard autofocus
+Test the ribbon and quantity controls in portrait mode. Keyboard autofocus
 depends on the mobile OS.
 
 ## Search
@@ -103,9 +155,9 @@ Combine a case-insensitive name fragment with one `s:CODE`, finish filters
 (`is:foil`, `is:etched`, `is:nonfoil`) and integer conditions such as
 `qty>=2 qty<5`. Operators: `=`, `!=`, `<`, `<=`, `>`, `>=`. Quote names
 containing filter punctuation, e.g. `"Fire: Ice"`. Filters are combined with AND.
-Finish filters select printings with that finish; the quantity counts **all**
-copies of those printings. Grouped results use Oracle ID. Set and collector
-number sorts use the first matching printing in collection order for a group.
+Each owned finish appears separately. Quantity filters and sorting use only
+that finish's count. For example, three Regular and one Foil produce two
+results and neither matches `qty>=4`.
 
 ## Development
 
@@ -113,3 +165,10 @@ number sorts use the first matching printing in collection order for a group.
   test vault and reload the plugin.
 - `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`
 - `npm run benchmark` measures in-memory operations. See [architecture and measurements](ARCHITECTURE.md).
+- `npm run benchmark:catalog -- /path/to/default-cards.jsonl.gz` measures
+  streaming conversion of a local [Scryfall Default Cards](https://scryfall.com/docs/api/bulk-data) archive.
+
+Card data and imagery are provided by Scryfall. Spellbook is unofficial Fan
+Content permitted under the Fan Content Policy. Not approved/endorsed by
+Wizards. Portions of the materials used are property of Wizards of the Coast.
+© Wizards of the Coast LLC.

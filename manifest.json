@@ -1,9 +1,9 @@
 {
   "id": "mtg-spellbook",
   "name": "Spellbook",
-  "version": "0.2.0",
+  "version": "0.3.4",
   "minAppVersion": "1.7.2",
-  "description": "Search your Magic: The Gathering collection offline and edit quantities by printing and finish.",
+  "description": "Search and edit your Magic: The Gathering collection with offline card text and an optional image gallery.",
   "author": "Ivan Perevoschikov",
   "isDesktopOnly": false
 }

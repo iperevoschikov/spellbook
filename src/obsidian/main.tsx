@@ -12,10 +12,17 @@ import { createRoot, type Root } from "react-dom/client";
 import { CollectionStore } from "../application/store";
 import { parseCollection, serializeCollection } from "../infrastructure/csv";
 import { SearchView } from "../ui/SearchView";
+import { Catalog } from "../application/catalog";
+import { LocalCatalog } from "../infrastructure/catalog-cache";
+import * as scryfall from "../infrastructure/scryfall";
+import { CatalogPanel } from "../ui/CatalogPanel";
 
 const viewType = "spellbook-search";
 const extension = "mtgbinder";
-const defaults = { root: "MTG", grouped: true };
+const defaults: { root: string; images?: boolean } = {
+  root: "MTG",
+  images: false,
+};
 
 function directory(value: string) {
   const path = value.trim().replaceAll("\\", "/");
@@ -33,6 +40,32 @@ function directory(value: string) {
 
 export default class Spellbook extends Plugin {
   settings = defaults;
+  readonly catalog = new Catalog(new LocalCatalog(), scryfall);
+  private weeklyTimer?: number;
+  private disposed = false;
+
+  async useCatalog() {
+    await this.catalog.init();
+    if (this.disposed || this.weeklyTimer !== undefined) return;
+    const check = () => {
+      const { installed, activity } = this.catalog.snapshot();
+      if (!installed || activity) return;
+      const key = "mtg-spellbook.catalog-check";
+      try {
+        const last = Math.max(
+          installed.installed,
+          Number(window.localStorage.getItem(key)) || 0,
+        );
+        if (Date.now() - last < 7 * 86400000) return;
+        window.localStorage.setItem(key, String(Date.now()));
+        void this.catalog.run("check");
+      } catch {
+        /* Manual refresh remains available when local storage is disabled. */
+      }
+    };
+    check();
+    this.weeklyTimer = window.setInterval(check, 86400000);
+  }
   private stores = new Map<TFile, { store: CollectionStore; views: number }>();
 
   defaultFile() {
@@ -104,12 +137,30 @@ export default class Spellbook extends Plugin {
   }
 
   onunload() {
+    this.disposed = true;
+    window.clearInterval(this.weeklyTimer);
+    this.catalog.close();
     for (const { store } of this.stores.values()) void store.flush();
   }
 
   async onload() {
     const saved: Partial<typeof defaults> | null = await this.loadData();
-    this.settings = { ...defaults, ...saved };
+    this.settings = {
+      root: saved?.root ?? defaults.root,
+      images: saved?.images === true,
+    };
+    this.catalog.setImages(this.settings.images === true);
+    this.addCommand({
+      id: "refresh-card-catalog",
+      name: "Refresh card catalog",
+      callback: async () => {
+        await this.catalog.run("refresh");
+        const status = this.catalog.snapshot();
+        new Notice(
+          status.error ?? status.activity ?? status.message ?? "Catalog ready.",
+        );
+      },
+    });
     this.registerView(viewType, (leaf) => new CollectionView(leaf, this));
     try {
       this.registerExtensions([extension], viewType);
@@ -217,12 +268,10 @@ class CollectionView extends FileView {
     await this.release();
     this.attached = file;
     const store = this.plugin.attach(file);
+    void this.plugin.useCatalog();
     this.root = createRoot(this.contentEl);
     this.root.render(
-      <SearchView
-        store={store}
-        initialGrouping={this.plugin.settings.grouped}
-      />,
+      <SearchView store={store} catalog={this.plugin.catalog} />,
     );
   }
   private async release() {
@@ -245,10 +294,16 @@ class CollectionView extends FileView {
 }
 
 class Settings extends PluginSettingTab {
+  private panel?: Root;
+  hide() {
+    this.panel?.unmount();
+    this.panel = undefined;
+  }
   constructor(private plugin: Spellbook) {
     super(plugin.app, plugin);
   }
   display() {
+    this.hide();
     const { containerEl, plugin } = this;
     containerEl.empty();
     let path = plugin.settings.root;
@@ -274,25 +329,34 @@ class Settings extends PluginSettingTab {
           }
         }),
       );
-    new Setting(containerEl)
-      .setName("Group by card")
-      .setDesc("Default for new search tabs.")
-      .addToggle((toggle) =>
-        toggle.setValue(plugin.settings.grouped).onChange(async (grouped) => {
-          const settings = { ...plugin.settings, grouped };
-          try {
-            await plugin.saveData(settings);
-            plugin.settings = settings;
-          } catch (error) {
-            toggle.setValue(plugin.settings.grouped);
-            new Notice(String(error));
-          }
-        }),
-      );
     const state = plugin.defaultSnapshot();
     if (state?.status === "ready")
       containerEl.createEl("p", {
-        text: `${state.collection.byId.size} printings · ${state.collection.total} copies`,
+        text: `${state.collection.byId.size} Scryfall IDs · ${state.collection.total} copies`,
       });
+    new Setting(containerEl).setName("Scryfall catalog").setHeading();
+    new Setting(containerEl)
+      .setName("Load card images")
+      .setDesc(
+        "Load visible card images from cards.scryfall.io. The image server receives requests for those printings. Offline text stays available.",
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(plugin.settings.images === true)
+          .onChange(async (images) => {
+            const settings = { ...plugin.settings, images };
+            try {
+              await plugin.saveData(settings);
+              plugin.settings = settings;
+              plugin.catalog.setImages(images);
+            } catch (error) {
+              toggle.setValue(plugin.settings.images === true);
+              new Notice(String(error));
+            }
+          }),
+      );
+    void plugin.useCatalog();
+    this.panel = createRoot(containerEl.createDiv());
+    this.panel.render(<CatalogPanel catalog={plugin.catalog} />);
   }
 }

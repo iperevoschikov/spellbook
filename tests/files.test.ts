@@ -35,6 +35,7 @@ it("writes only binders, checks disk contents and flushes on close", async () =>
   expect(plugin.attach(legacy).editable).toBe(false);
   const store = plugin.attach(file);
   await store.load();
+  store.setEditing(true);
   const id = parseCollection(disk)[0]!.scryfallId;
   store.setQuantity(id, "foil", 2);
   store.undo();
@@ -70,7 +71,7 @@ it("prefers the binder and falls back to the legacy CSV only when missing", () =
     vault: { getFileByPath: (path: string) => files.get(path) ?? null },
   } as unknown as App;
   const plugin = new Spellbook(app, {} as PluginManifest);
-  plugin.settings = { root: "Games/MTG", grouped: true };
+  plugin.settings = { root: "Games/MTG" };
   const legacy = { path: "Games/MTG/Collection.csv" } as TFile;
   const binder = { path: "Games/MTG/Collection.mtgbinder" } as TFile;
   expect(plugin.defaultFile()).toBeNull();

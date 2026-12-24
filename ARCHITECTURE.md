@@ -2,7 +2,7 @@
 
 - `src/domain`: immutable printing values, copy totals, deterministic ordering
   and in-memory maps keyed by printing ID, Oracle ID, normalized name and set.
-- `src/application`: query parsing, filtering, grouping and sorting. The
+- `src/application`: query parsing, filtering and sorting. The
   collection store accepts an asynchronous reader and an optional writer. It loads lazily, shares a
   snapshot across subscribers and discards superseded reads on manual reload.
 - `src/infrastructure`: Papa Parse with explicit validation and canonical CSV output.
@@ -11,18 +11,21 @@
   releases clean stores after the last tab closes and reads through `Vault.read` on
   demand. No vault scan is required. Only `.mtgbinder` is registered, leaving
   `.csv` associations untouched. Both extensions use the same CSV parser.
-- `src/ui`: React subscribes to the store. A tab owns its query, grouping, sort
-  and page. Printing details mount on expansion. Lists use 50-row pages.
+- `src/ui`: React subscribes to the store. A tab owns its query, layout, sort
+  and page. Both layouts show up to 50 printing and finish combinations per page.
 
 Search scans normalized names for substrings or starts with a set bucket.
-It filters printings, groups by Oracle or printing ID, applies quantity
-predicates and sorts. No query reads a file. Initial parsing and indexing
+Search emits one result per positive finish count, keyed by Scryfall ID and
+finish. Quantity comparisons apply to that result. CSV retains one row per ID.
+No query reads a file. Initial parsing and indexing
 run synchronously after the read; large files can briefly occupy the UI thread.
 Mobile memory and end-to-end rendering still need device tests.
 
 ## Editing
 
-Each edit replaces a printing in the affected index buckets and updates the
+The shared store starts locked on every load. It gates quantity changes and
+undo while allowing pending writes to finish. Each edit replaces a printing
+in the affected index buckets and updates the
 total. Undo keeps the previous printing for each of the last 100 edits.
 Restoring a deleted row rebuilds the indexes to preserve ordering. The store
 groups rapid edits for 500 ms. A save captures a snapshot and repeats if a
@@ -31,27 +34,72 @@ original text before replacing a binder. On failure, tabs share the unsaved
 snapshot and can retry. Closing a tab flushes pending changes; plugin unload
 is best effort. Git operations, backups and merging remain external.
 
+## Local Scryfall catalog
+
+`Catalog` receives a bulk source and a cache. Opening a binder or settings
+reads the active IndexedDB generation. The first download requires an explicit
+action. Weekly version checks use a local timestamp. Fetch uses the browser
+user agent and explicit Accept headers; card lookups never call the API.
+
+The importer streams gzip through `DecompressionStream` and UTF-8 decoding,
+then parses one JSONL record at a time. Only paper printings enter IndexedDB,
+in transactions of at most 400 printings. A separate rules store deduplicates
+by Oracle ID and name to preserve alternate layouts. Reversible printings can
+derive a shared Oracle ID from their faces. Only image URLs are retained.
+
+Each import stages a fresh generation. After validation and a complete
+download, a metadata transaction switches the active pointer. Failed or
+cancelled imports discard staging; successful imports retire the old generation.
+Clearing the cache also removes any leftovers from process termination.
+The cache is shared within the same browser origin. Local storage can be
+evicted and rebuilt. The application batches rendered IDs per microtask and
+keeps up to 500 lookup results in memory. Image loading is independently
+opt-in and uses the browser HTTP cache.
+
+Image lookup uses the printing UUID. Table requests the front illustration
+(`art`), Gallery and hover use `grid`, and details use `display` for the
+selected face. For catalogs built before 0.3.2, the cache derives the art
+URL from the stored thumbnail URL during lookup. No bulk rewrite is needed.
+
+### Catalog measurements
+
+Scryfall Default Cards, 2026-12-23 22:06 UTC, 120,314 records. Decimal MB.
+The gzip file was 56.27 MB (658.07 MB decoded). There were 111,145 paper
+printings, 110,983 with image URLs, and 38,613 distinct rules records.
+`npm run benchmark:catalog` produced 101.81 MB of projected JSONL, 13.16 MB
+when recompressed. Node 25.2.1 on macOS arm64 took 5.13 s including gzip
+output; sampled JS heap peaked at 91.94 MB and process RSS at 351.60 MB.
+
+In isolated headless Chrome 159, importing the archive from localhost took
+4.72 s, used 102.59 MB of IndexedDB storage and reached 280.52 MB sampled
+JS heap. A 50-printing lookup after reopening the database took 2.8 ms.
+A separate run with V8 old space limited to 96 MB completed in 4.77 s
+(146.72 MB sampled heap). These are single runs excluding internet latency.
+The importer may still be heavy on phones. Obsidian and iPhone performance
+remain unverified. No catalog data is bundled with the plugin.
+
 ## Benchmark
 
-`npm run benchmark`: deterministic 30,000 printings / 10,000 Oracle IDs,
+`npm run benchmark`: deterministic 30,000 Scryfall IDs / 10,000 Oracle IDs / 41,765 finish results,
 one warmup and 15 samples per operation, Node 25.2.1 on macOS arm64.
 Times exclude Vault I/O and React rendering.
 
 | Operation | Median (ms) | Max (ms) |
 | --- | ---: | ---: |
-| CSV parse | 25.43 | 34.18 |
-| CSV serialize | 38.27 | 44.37 |
-| Index including sort | 16.36 | 17.13 |
-| Edit quantity and update indexes | 2.41 | 3.46 |
-| `dragon` | 0.74 | 1.44 |
-| `dragon is:foil qty>=2` | 0.55 | 1.00 |
-| All individual printings by name | 9.16 | 9.81 |
-| Oracle aggregation | 1.42 | 2.68 |
+| CSV parse | 28.66 | 33.60 |
+| CSV serialize | 40.44 | 47.47 |
+| Index including sort | 17.33 | 22.83 |
+| Edit quantity and update indexes | 2.53 | 3.09 |
+| `dragon` | 1.44 | 2.48 |
+| `dragon is:foil qty>=2` (no matches) | 0.44 | 0.60 |
+| All printings by name | 13.04 | 13.76 |
+| All printings by quantity | 13.53 | 14.89 |
 
 ## Integration references
 
 [Obsidian views](https://docs.obsidian.md/plugins/ui/views),
 [Vault](https://docs.obsidian.md/Plugins/Vault),
 [sample plugin](https://github.com/obsidianmd/obsidian-sample-plugin),
-[Scryfall API](https://scryfall.com/docs/api). Recheck headers, rate limits
-and bulk data formats before implementing the optional catalog in milestone 2.
+[Scryfall API](https://scryfall.com/docs/api),
+[card imagery](https://scryfall.com/docs/api/images) and
+[rate limits](https://scryfall.com/docs/api/rate-limits).

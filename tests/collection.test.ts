@@ -119,28 +119,31 @@ describe("offline search", () => {
     expect(collection.bySet.get("THS")).toEqual([a]);
     expect(collection.total).toBe(6);
   });
-  it("filters printings before summing all finishes and applying quantity", () => {
-    expect(search(collection, "THougHT qty>=6")[0]).toMatchObject({
-      quantity: 6,
-      printings: [b, a],
-    });
-    expect(search(collection, "s:ths is:foil seize qty>4")).toEqual([]);
+  it("filters and sorts each owned finish independently", () => {
+    expect(search(collection, "THougHT qty>=6")).toEqual([]);
     expect(
-      search(collection, "s:ths is:foil seize qty=4")[0]?.printings,
-    ).toEqual([a]);
-    expect(search(collection, "is:etched qty<3")[0]?.printings).toEqual([b]);
+      search(collection, "THougHT", "quantity").map((r) => r.quantity),
+    ).toEqual([1, 1, 1, 3]);
+    expect(search(collection, "s:ths is:foil seize qty>4")).toEqual([]);
+    expect(search(collection, "s:ths is:foil seize qty=4")).toEqual([]);
+    expect(search(collection, "s:ths is:foil seize qty=1")).toEqual([
+      { printing: a, finish: "foil", quantity: 1 },
+    ]);
+    expect(search(collection, "is:etched qty<3")).toEqual([
+      { printing: b, finish: "etched", quantity: 1 },
+    ]);
     expect(search(collection, "is:foil is:etched")).toEqual([]);
-    expect(search(collection, "qty>4", false)).toEqual([]);
-    expect(search(collection, "qty!=4 qty<=2", false)[0]?.first).toBe(b);
+    expect(search(collection, "qty>4")).toEqual([]);
+    expect(search(collection, "qty!=4 qty<=2")).toHaveLength(3);
     expect(search(collection, "s:zzz")).toEqual([]);
   });
   it("supports printing sorts and keeps distinct cards with identical names", () => {
-    expect(search(collection, "", false, "quantity", true)[0]?.first).toBe(a);
-    expect(search(collection, "", false, "set")[0]?.first).toBe(b);
-    expect(search(collection, "", false, "number")[0]?.first).toBe(a);
+    expect(search(collection, "", "quantity", true)[0]?.printing).toBe(a);
+    expect(search(collection, "", "set")[0]?.printing).toBe(b);
+    expect(search(collection, "", "number")[0]?.printing).toBe(a);
     expect(
       search(indexCollection([a, { ...b, oracleId: b.scryfallId }]), ""),
-    ).toHaveLength(2);
+    ).toHaveLength(4);
   });
   it.each(["xyz:1", "qty=", "qty>1.5", "qty><4", "is:rare", "s:", '"broken'])(
     "reports bad input %s",
@@ -160,8 +163,8 @@ describe("offline search", () => {
     );
     expect(demo.byId.size).toBe(30000);
     expect(demo.byOracle.size).toBe(10000);
-    expect(search(demo, "thoughtseize")[0]?.quantity).toBe(7);
-    expect(search(demo, "s:ths is:foil qty>=4")).toHaveLength(1);
+    expect(search(demo, "thoughtseize")).toHaveLength(5);
+    expect(search(demo, "s:ths is:foil qty>=4")).toHaveLength(0);
   });
 });
 
@@ -181,6 +184,7 @@ describe("shared collection", () => {
     expect(notify).toHaveBeenCalledTimes(2);
     expect(store.snapshot()).toEqual({
       status: "ready",
+      editing: false,
       collection: indexCollection([b]),
     });
   });
@@ -210,6 +214,7 @@ describe("shared collection", () => {
     await first;
     expect(store.snapshot()).toEqual({
       status: "ready",
+      editing: false,
       collection: indexCollection([b]),
     });
   });
