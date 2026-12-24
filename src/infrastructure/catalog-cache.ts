@@ -9,6 +9,7 @@ import type {
   CatalogVersion,
   Installed,
   Rules,
+  SearchRules,
 } from "../domain/catalog";
 
 interface Schema extends DBSchema {
@@ -23,6 +24,22 @@ export function rulesKey({ printing, rules }: CatalogCard) {
 }
 
 type Stored = CatalogPrinting & { rule: string };
+
+function searchable(r: Rules): SearchRules {
+  const faces = [r, ...(r.faces ?? [])];
+  return {
+    type: normalize(faces.map((f) => f.type).join("\n")),
+    text: normalize(faces.map((f) => f.text).join("\n")),
+    colors: [...new Set(faces.flatMap((f) => f.colors ?? []))]
+      .join("")
+      .toLowerCase(),
+    identity: r.identity.join("").toLowerCase(),
+    manaValue: r.manaValue,
+    formats: Object.keys(r.legalities).filter(
+      (key) => r.legalities[key] === "legal",
+    ),
+  };
+}
 
 export class LocalCatalog implements CatalogCache {
   private connection?: Promise<IDBPDatabase<Schema>>;
@@ -56,6 +73,27 @@ export class LocalCatalog implements CatalogCache {
   async searchIndex(generation: string) {
     const db = await this.db();
     const entries: CatalogEntry[] = [];
+    const rules = new Map<string, SearchRules>();
+    let start = "";
+    // Both requests share the same transaction, key range and traversal order.
+    while (true) {
+      const range = IDBKeyRange.bound(
+        [generation, start],
+        [generation, []],
+        true,
+      );
+      const tx = db.transaction("rules");
+      const [keys, values] = await Promise.all([
+        tx.store.getAllKeys(range, 500),
+        tx.store.getAll(range, 500),
+        tx.done,
+      ]);
+      for (const [i, key] of keys.entries()) {
+        start = key[1];
+        rules.set(start, searchable(values[i]!));
+      }
+      if (keys.length < 500) break;
+    }
     let after = "";
     // Read bounded batches and discard image URLs before loading the next batch.
     while (true) {
@@ -65,13 +103,28 @@ export class LocalCatalog implements CatalogCache {
         true,
       );
       const batch = await db.getAll("printings", range, 500);
-      for (const { id, oracleId, set, number, finishes, rule } of batch) {
+      for (const {
+        id,
+        oracleId,
+        set,
+        setName,
+        rarity,
+        number,
+        finishes,
+        rule,
+      } of batch) {
         // rulesKey stores the full English name, including any colons.
         const name = rule.slice(oracleId.length + 1);
+        const metadata = rules.get(rule);
+        if (!metadata)
+          throw new Error("Missing card rules. Rebuild the catalog.");
         entries.push({
           id,
           oracleId,
           set,
+          setName,
+          rarity,
+          rules: metadata,
           number,
           finishes,
           name,

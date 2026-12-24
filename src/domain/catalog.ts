@@ -26,10 +26,18 @@ export type CatalogPrinting = {
   paper: true;
 };
 export type CatalogCard = { printing: CatalogPrinting; rules: Rules };
+export type SearchRules = {
+  type: string;
+  text: string;
+  colors: string;
+  identity: string;
+  manaValue?: number;
+  formats: string[];
+};
 export type CatalogEntry = Pick<
   CatalogPrinting,
-  "id" | "oracleId" | "set" | "number" | "finishes"
-> & { name: string; normalizedName: string };
+  "id" | "oracleId" | "set" | "setName" | "rarity" | "number" | "finishes"
+> & { name: string; normalizedName: string; rules: SearchRules };
 export type CatalogVersion = { updated: string; size: number; url: string };
 export type Installed = {
   generation: string;

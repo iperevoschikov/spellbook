@@ -145,6 +145,16 @@ describe("offline search", () => {
       number: p.collectorNumber,
       name: p.name,
       normalizedName: "thoughtseize",
+      setName: p.set,
+      rarity: p === a ? "rare" : "mythic",
+      rules: {
+        type: "sorcery",
+        text: "target player reveals their hand.",
+        colors: "b",
+        identity: "b",
+        manaValue: 1,
+        formats: ["pioneer"],
+      },
       finishes: ["nonfoil", "foil"],
     }));
     const find = (text: string) =>
@@ -158,7 +168,33 @@ describe("offline search", () => {
     expect(find("qty=0")).toEqual(find("s:2xm is:foil"));
     expect(find("qty>0")).toEqual(search(collection, ""));
     expect(find("is:etched")).toEqual(search(collection, "is:etched"));
+    expect(
+      find(
+        's:ths r:rare f:pioneer c:b id:bg mv<=1 t:Sorcery o:"REVEALS their" is:foil',
+      ),
+    ).toEqual([{ printing: a, finish: "foil", quantity: 1 }]);
+    expect(find("r:m is:foil qty=0")).toHaveLength(1);
+    expect(
+      search(collection, "r:m is:foil", "name", false, catalog, false),
+    ).toEqual([]);
+    expect(find("id:rg")).toHaveLength(0);
+    expect(find("mv>1")).toHaveLength(0);
+    expect(find("c:colorless")).toHaveLength(0);
+    expect(find("f:modern")).toHaveLength(0);
+    expect(find("cn>=108 cn<110")).toHaveLength(3);
   });
+  it("compares collector numbers offline including suffixes", () => {
+    const data = indexCollection([{ ...a, collectorNumber: "001a" }, b]);
+    expect(search(data, "cn:001A")).toHaveLength(2);
+    expect(search(data, "cn>2 cn!=109")).toHaveLength(0);
+    expect(search(data, "cn>=2")).toHaveLength(2);
+  });
+  it.each(["r:purple", "c:z", "mv<abc", "cn:", 'o:""', "f:potato", "t:"])(
+    "rejects malformed filters %s",
+    (token) => {
+      expect(() => search(collection, token)).toThrow();
+    },
+  );
   it("supports printing sorts and keeps distinct cards with identical names", () => {
     expect(search(collection, "", "quantity", true)[0]?.printing).toBe(a);
     expect(search(collection, "", "set")[0]?.printing).toBe(b);

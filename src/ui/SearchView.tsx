@@ -6,7 +6,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { search, type Sort } from "../application/search";
+import { needsCatalog, search, type Sort } from "../application/search";
+import { SearchBox } from "./SearchBox";
 import type { CollectionStore } from "../application/store";
 import { Edition, Quantity } from "./Edition";
 import type { Catalog } from "../application/catalog";
@@ -40,10 +41,24 @@ export function SearchView({
     catalog?.snapshot ?? noCatalog,
   );
   const expanded = editing && !!query.trim() && !!catalogState?.installed;
-  const index = expanded ? catalogState?.index : undefined;
+  const advanced = needsCatalog(query);
+  const loadIndex = expanded || advanced || /(?:^|\s)s:/i.test(query);
+  const preparing =
+    loadIndex &&
+    catalogState?.installed &&
+    !catalogState.index &&
+    !catalogState.indexError;
+  const index = expanded || advanced ? catalogState?.index : undefined;
+  const sets = useMemo(() => {
+    const options = new Map(catalogState?.sets);
+    if (collection)
+      for (const code of collection.bySet.keys())
+        if (!options.has(code)) options.set(code, "");
+    return options;
+  }, [collection, catalogState?.sets]);
   useEffect(() => {
-    if (expanded) void catalog?.prepareSearch();
-  }, [expanded, catalog, catalogState?.installed]);
+    if (loadIndex) void catalog?.prepareSearch();
+  }, [loadIndex, catalog, catalogState?.installed]);
   useLayoutEffect(() => {
     // Removing the focused printing should leave keyboard undo available.
     const root = section.current;
@@ -61,12 +76,22 @@ export function SearchView({
   }, [store]);
   const result = useMemo(() => {
     if (!collection) return null;
+    if (advanced && catalogState?.installed && !index) return null;
     try {
-      return search(collection, query, sort, descending, index);
+      return search(collection, query, sort, descending, index, expanded);
     } catch (error) {
       return String(error);
     }
-  }, [collection, query, sort, descending, index]);
+  }, [
+    collection,
+    query,
+    sort,
+    descending,
+    index,
+    expanded,
+    advanced,
+    catalogState?.installed,
+  ]);
   const rows = Array.isArray(result) ? result : [];
   const pages = Math.ceil(rows.length / pageSize);
   const visible = rows.slice(page * pageSize, (page + 1) * pageSize);
@@ -107,14 +132,7 @@ export function SearchView({
         store.undo();
       }}
     >
-      <input
-        type="search"
-        autoFocus
-        aria-label="Search collection"
-        value={query}
-        placeholder="Card name, s:ths, is:foil, qty>=4"
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <SearchBox value={query} onChange={setQuery} sets={sets} />
       <div className="spellbook-controls">
         <select
           aria-label="View"
@@ -151,18 +169,18 @@ export function SearchView({
               <button onClick={() => void store.load(true)}>Retry</button>
             </>
           )}
-          {typeof result === "string" && result}
-          {expanded &&
-          !index &&
-          !catalogState?.indexError &&
-          Array.isArray(result)
+          {preparing
             ? "Preparing catalog search…"
-            : Array.isArray(result) &&
-              (rows.length
-                ? `${rows.length} printing${rows.length === 1 ? "" : "s"}${index ? " · Collection + catalog" : ""}`
-                : !index && state.status === "ready" && !state.collection.total
-                  ? "Collection is empty."
-                  : "No matches. Try a shorter name or remove a filter.")}
+            : typeof result === "string"
+              ? result
+              : Array.isArray(result) &&
+                (rows.length
+                  ? `${rows.length} printing${rows.length === 1 ? "" : "s"}${expanded && index ? " · Collection + catalog" : ""}`
+                  : !index &&
+                      state.status === "ready" &&
+                      !state.collection.total
+                    ? "Collection is empty."
+                    : "No matches. Try a shorter name or remove a filter.")}
         </div>
         {state.status === "ready" &&
           (store.editable ? (
@@ -231,9 +249,12 @@ export function SearchView({
               printings.
             </div>
           )}
-        {expanded && catalogState?.indexError && (
+        {loadIndex && catalogState?.indexError && (
           <div role="alert">
-            Showing owned cards only. {catalogState.indexError}{" "}
+            {advanced
+              ? "Catalog filters unavailable."
+              : "Showing owned cards only."}{" "}
+            {catalogState.indexError}{" "}
             <button onClick={() => void catalog?.prepareSearch()}>Retry</button>
           </div>
         )}

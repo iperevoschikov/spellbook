@@ -17,6 +17,7 @@ type Source = {
 
 type Status = {
   index?: CatalogEntry[];
+  sets?: ReadonlyMap<string, string>;
   indexError?: string;
   ready: boolean;
   images: boolean;
@@ -55,6 +56,7 @@ export class Catalog {
       this.entries.clear();
       this.indexing = undefined;
       patch.index = undefined;
+      patch.sets = undefined;
       patch.indexError = undefined;
     }
     this.state = { ...this.state, ...patch };
@@ -74,7 +76,9 @@ export class Catalog {
         throw new Error(
           "Incomplete local catalog. Reopen the binder or rebuild the catalog.",
         );
-      this.update({ index, indexError: undefined });
+      const sets = new Map<string, string>();
+      for (const entry of index) sets.set(entry.set, entry.setName);
+      this.update({ index, sets, indexError: undefined });
     } catch (error) {
       if (this.indexing === installed.generation)
         this.update({ indexError: String(error) });

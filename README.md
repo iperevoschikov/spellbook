@@ -1,7 +1,7 @@
 # Spellbook
 
 Search a physical Magic: The Gathering collection and edit quantities offline
-in Obsidian. Spellbook 0.4.0 shows each finish separately in **Table**
+in Obsidian. Spellbook 0.4.1 shows each finish separately in **Table**
 and **Gallery**. Use the lock to switch between reading and editing a binder.
 Basic search and editing work without an account, download or network.
 Unlock a binder and search the local Scryfall catalog to add new printings.
@@ -30,7 +30,7 @@ demo, move the old test vault aside first.
    plus AKR Foil. `thought qty>=4` returns no rows.
 5. Try `s:ths is:foil qty=1`. Expect THS #107 Foil.
    Try `is:etched`, reverse the quantity sort and page through results.
-6. Try `qty=-1` and `f:pioneer` to check error messages. Clear the query,
+6. Try `qty=-1` and `r:unknown` to check error messages. Clear the query,
    run **Spellbook: Reload collection** and verify that results return.
 7. Open the synthetic `Trades.mtgbinder`. Unlock it and increase THS #107
    Regular from 3 to 4. Foil stays at 1. Wait for
@@ -155,7 +155,7 @@ Root directory** and press **Apply**. This changes the lookup path only.
 Assign shortcuts under **Settings → Hotkeys**.
 
 To upgrade, replace the same three files and reload the plugin. Keep
-`data.json` and your binders. Version 0.4.0 reads existing binders and
+`data.json` and your binders. Version 0.4.1 reads existing binders and
 catalogs without migration. The old grouping preference is ignored.
 
 For iPhone, prepare a separate vault in the Obsidian iCloud Drive folder on
@@ -177,6 +177,31 @@ containing filter punctuation, e.g. `"Fire: Ice"`. Filters are combined with AND
 Each owned finish appears separately. Quantity filters and sorting use only
 that finish's count. For example, three Regular and one Foil produce two
 results and neither matches `qty>=4`.
+
+Type `s:` followed by a set code or part of a name. For example, type
+`fable s:neon dynasty` and choose **NEO · Kamigawa: Neon Dynasty** to get
+`fable s:neo`. Tap a suggestion or use ↑/↓ and Enter. Escape dismisses the
+list. The first eight matches are shown; type more to narrow the list.
+Without a catalog, suggestions use the set codes in the binder.
+`r:`, `f:`, `is:`, `c:`, `id:` and `t:` also offer suggestions.
+
+| Filter | Example | Meaning |
+| --- | --- | --- |
+| Collector number | `cn:141`, `cn>=100 cn<200` | Exact number or natural range, including suffixes. Works without a catalog. |
+| Rarity | `r:rare`, `r:m` | Printing rarity; the first letter also works. |
+| Color | `c:b`, `c:ur`, `c:c` | Includes all specified colors, or colorless for `c:c`. |
+| Color identity | `id:bg` | Only black, green, both or colorless. |
+| Mana value | `mv<=3`, `mv:2` | Numeric comparison or equality. |
+| Type | `t:creature`, `t:elf` | Substring of a type line, including subtypes. |
+| Oracle text | `o:"draw a card"` | Case-insensitive English rules text. |
+| Format | `f:pioneer` | Scryfall lists the card as legal in the format. |
+
+Rarity and card attributes require the local catalog. Both faces contribute
+to color, type and text searches. In **Read only**, filters return only owned
+finishes. In **Editing**, try `s:neo r:rare cn:141 is:foil` to find the
+foil printing even if it is missing. In the demo gallery, try
+`s:ths f:pioneer c:b t:sorcery mv<=1 o:"reveals their hand"` in **Read only**:
+both Thoughtseize finishes should match.
 
 ## Development
 

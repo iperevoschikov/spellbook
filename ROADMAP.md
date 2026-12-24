@@ -23,11 +23,14 @@
 - [ ] Complete the [manual checks](README.md) in Obsidian desktop and on iPhone, including offline reopen and the shared edit lock.
 - [x] 2.4.1 Add missing printings and finishes through filtered Table and Gallery views.
 - [x] 2.4.2 Browse sets with `s:CODE`, sort by collector number and filter owned or missing finishes with `qty`.
-- [ ] 2.4.3 Add set lookup by name, rarity filtering, number navigation and completion statistics.
-- [ ] 2.4.4 Support keyboard navigation and fast sequential entry.
+- [x] 2.4.3 Suggest sets by name or code and filter by collector number, rarity, colors, identity, mana value, type, Oracle text and format.
 - [ ] 2.5 TopDecked import with preview and integrity checks.
 
 ## Later milestones
 
 3. Decks: parsing, import, rendering, comparison, browsing and deck benchmarks.
-4. Shopping list and advanced search: catalog filters, mobile tuning and final documentation.
+4. Shopping list, mobile tuning and final documentation.
+
+## Backlog
+
+- Keyboard navigation between collection rows and fast sequential quantity entry (formerly 2.4.4).

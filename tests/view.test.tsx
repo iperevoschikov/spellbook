@@ -122,6 +122,16 @@ it("adds a catalog printing from an unlocked filtered view and undoes it after s
       oracleId: p.oracleId,
       name: p.name,
       normalizedName: p.name.toLowerCase(),
+      setName: "Theros",
+      rarity: "rare",
+      rules: {
+        type: "sorcery",
+        text: "",
+        colors: "b",
+        identity: "b",
+        manaValue: 1,
+        formats: ["pioneer"],
+      },
       set: p.set,
       number: p.collectorNumber,
       finishes: ["nonfoil", "foil"],
@@ -158,6 +168,15 @@ it("adds a catalog printing from an unlocked filtered view and undoes it after s
     );
     await query("thought");
     expect(searchIndex).not.toHaveBeenCalled();
+    await query("thought s:ther");
+    const option = host.querySelector<HTMLElement>('[role="option"]')!;
+    expect(option.textContent).toContain("THS · Theros");
+    await act(async () => option.click());
+    expect(
+      host.querySelector<HTMLInputElement>("input[type=search]")!.value,
+    ).toBe("thought s:ths ");
+    await query("thought r:rare");
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(0);
     await act(async () => store.setEditing(true));
     expect(host.querySelectorAll("tr.spellbook-missing")).toHaveLength(2);
     expect(store.pending).toBe(false);
@@ -171,6 +190,9 @@ it("adds a catalog printing from an unlocked filtered view and undoes it after s
     expect(host.querySelectorAll("tr.spellbook-missing")).toHaveLength(1);
     await act(async () => store.flush());
     expect(write).toHaveBeenCalledWith([{ ...p, nonfoil: 0, foil: 1 }]);
+    await act(async () => store.setEditing(false));
+    expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
+    await act(async () => store.setEditing(true));
     await query("");
     expect(host.querySelectorAll("tbody tr")).toHaveLength(1);
     await act(async () => store.undo());

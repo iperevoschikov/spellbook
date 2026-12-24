@@ -64,12 +64,17 @@ URL from the stored thumbnail URL during lookup. No bulk rewrite is needed.
 
 ### Catalog measurements
 
-On the first filtered edit search, the plugin reads IndexedDB in batches
-of 500 and retains a shared projection of IDs, set codes, collector numbers,
-names and finishes. A generation change invalidates this index. The first
-`s:neo Fable of the Mirror-Breaker` search on the snapshot below took 2.81 s
-in Chromium and 0.80 s in WebKit, including index preparation. Both desktop
-browser runs used a synthetic binder and mocked image responses.
+Set suggestions, catalog filters and filtered editing share a lazy index.
+The plugin reads IndexedDB in batches of 500, sharing normalized text, type,
+colors, identity, mana value and legal formats across printings with the
+same rules key. Set name, rarity and finishes come from each printing.
+Changing catalog generations invalidates the index and set list.
+
+In 0.4.1, the first lookup from typing `fable s:kamigawa` through selecting
+NEO and filtering Fable by rarity, color, type, mana value and number took
+3.38 s in Chromium and 1.38 s in WebKit, including index preparation.
+Both desktop browser runs used the snapshot below, a synthetic binder and
+mocked image responses.
 
 Scryfall Default Cards, 2026-12-23 22:06 UTC, 120,314 records. Decimal MB.
 The gzip file was 56.27 MB (658.07 MB decoded). There were 111,145 paper

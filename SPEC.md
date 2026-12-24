@@ -210,7 +210,6 @@ scryfall_id,oracle_id,set,collector_number,name,nonfoil,foil,etched
 - Количество экземпляров, занятых в колодах.
 - Количество свободных экземпляров.
 - Суммарное количество экземпляров всех finishes.
-- Прогресс заполнения сетов.
 - Любые другие вычисляемые данные.
 
 Информация о характеристиках карты должна поступать
@@ -423,6 +422,7 @@ or a locked binder always limits results to owned finishes.
 - t:creature — тип карты.
 - o:"draw a card" — текст карты.
 - s:fdn — сет.
+- cn:141, cn>=100 — collector number.
 - r:rare — редкость.
 - f:pioneer — легальность.
 - is:foil — наличие фойловой версии.
@@ -454,9 +454,9 @@ thoughtseize qty>4
 
 Полная совместимость с синтаксисом Scryfall не требуется.
 
-Фильтры конкретных изданий применять перед агрегацией.
-Фильтр количества применять к результату агрегации
-в текущем режиме отображения.
+Apply the quantity filter independently to each printing and finish.
+Suggest matching sets by name or code after `s:`. Selecting a suggestion
+inserts its set code without changing other filters.
 
 Неизвестные фильтры и некорректные выражения должны сопровождаться
 понятным сообщением об ошибке.
@@ -528,13 +528,12 @@ opens that set directly in the current binder.
 - Переход к конкретному collector number.
 - Фильтры All / Owned / Missing.
 - Фильтрация по редкости.
-- Отображение прогресса заполнения сета.
 - Отдельно показывать количество уникальных изданий
   и общее количество физических карт.
 - Отображать все альтернативные издания карт внутри сета.
 - Исключить digital-only карты.
 
-Предусмотреть эффективное управление с клавиатуры:
+Backlog: keyboard navigation and fast sequential entry (unscheduled).
 
 - j/k или стрелки вверх/вниз — перемещение между картами.
 - h/l или стрелки влево/вправо — перемещение между finishes.
@@ -1002,8 +1001,6 @@ Spellbook: Import TopDecked collection
 Зарегистрировать следующие команды:
 
 - Spellbook: Search collection
-- Spellbook: Manage set
-- Spellbook: Add card
 - Spellbook: Import deck
 - Spellbook: Browse decks
 - Spellbook: Open shopping list
@@ -1192,9 +1189,8 @@ Unit-тесты не должны зависеть от доступности �
 
 Критерий готовности:
 
-Я могу импортировать свою реальную коллекцию из TopDecked,
-проверить количество экземпляров и добавить новый сет
-последовательным вводом количества карт.
+Import a TopDecked collection, verify copy totals and add cards from a set
+using collection search.
 
 ### Milestone 3 — Decks
 
@@ -1212,11 +1208,10 @@ Unit-тесты не должны зависеть от доступности �
 увидеть имеющиеся и недостающие карты
 и скопировать готовый список для закупки.
 
-### Milestone 4 — Shopping and Advanced Search
+### Milestone 4 — Shopping
 
 - Список покупок.
 - Объединение потребностей нескольких колод.
-- Расширенные поисковые фильтры.
 - Оптимизация производительности по результатам измерений.
 - Доработка мобильного интерфейса.
 - Финализация документации.
