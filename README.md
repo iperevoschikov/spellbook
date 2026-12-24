@@ -178,6 +178,11 @@ Each owned finish appears separately. Quantity filters and sorting use only
 that finish's count. For example, three Regular and one Foil produce two
 results and neither matches `qty>=4`.
 
+Open **?** beside the search field for an offline syntax reference. To check
+collector number search, enter `s:dmu`, choose **? → Insert cn:107** and
+type a different number over the selection. The set should stay in place.
+Reopen help and dismiss it with **Close** or Escape; the query should stay unchanged.
+
 Type `s:` followed by a set code or part of a name. For example, type
 `fable s:neon dynasty` and choose **NEO · Kamigawa: Neon Dynasty** to get
 `fable s:neo`. Tap a suggestion or use ↑/↓ and Enter. Escape dismisses the

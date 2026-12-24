@@ -25,7 +25,7 @@
 - [x] 2.4.2 Browse sets with `s:CODE`, sort by collector number and filter owned or missing finishes with `qty`.
 - [x] 2.4.3 Suggest sets by name or code and filter by collector number, rarity, colors, identity, mana value, type, Oracle text and format.
 - [x] Share query parsing and result rendering, and benchmark owned searches against a prepared catalog.
-- [ ] 2.5 TopDecked import with preview and integrity checks.
+- [x] Add offline search syntax help with collector number examples and insertion.
 
 ## Later milestones
 
@@ -35,3 +35,4 @@
 ## Backlog
 
 - Keyboard navigation between collection rows and fast sequential quantity entry (formerly 2.4.4).
+- TopDecked import with preview and integrity checks (formerly 2.5).

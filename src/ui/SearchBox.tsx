@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState } from "react";
+import { SearchHelp } from "./SearchHelp";
 import { colorNames, formats, rarities } from "../application/query";
 import { finishes, normalize } from "../domain/collection";
 
@@ -123,7 +124,7 @@ export function SearchBox({
         aria-expanded={open}
         aria-activedescendant={open ? `${list}-${selected}` : undefined}
         value={value}
-        placeholder="Card name, s:neo, r:rare, cn:141, mv<=3"
+        placeholder="Card name, s:dmu cn:107"
         onBlur={() => setCaret(undefined)}
         onClick={(e) => refresh(e.currentTarget)}
         onChange={(e) => {
@@ -153,6 +154,18 @@ export function SearchBox({
               .getElementById(`${list}-${next}`)
               ?.scrollIntoView?.({ block: "nearest" });
           }
+        }}
+      />
+      <SearchHelp
+        insertNumber={() => {
+          const next = `${value.trimEnd()} cn:107`.trimStart();
+          onChange(next);
+          setCaret(undefined);
+          const el = input.current!;
+          el.focus();
+          el.ownerDocument.defaultView?.requestAnimationFrame(() =>
+            el.setSelectionRange(next.length - 3, next.length),
+          );
         }}
       />
       {open && (

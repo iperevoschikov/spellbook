@@ -860,7 +860,7 @@ missing = max(0, required - owned)
 Без дополнительного форматирования, названий сетов,
 маркеров списка и других служебных данных.
 
-### 5.9. Миграция из TopDecked
+### 5.9. TopDecked import (backlog, unscheduled)
 
 Команда:
 
@@ -1004,7 +1004,7 @@ Spellbook: Import TopDecked collection
 - Spellbook: Import deck
 - Spellbook: Browse decks
 - Spellbook: Open shopping list
-- Spellbook: Import TopDecked collection
+- Spellbook: Import TopDecked collection (backlog)
 - Spellbook: Refresh card catalog
 - Spellbook: Reload collection
 
@@ -1063,7 +1063,7 @@ Spellbook: Import TopDecked collection
 
 ### Импорт
 
-- Импорт TopDecked CSV.
+- TopDecked CSV import (backlog).
 - Объединение разных finishes.
 - Повторный импорт коллекции.
 - Сохранение общего количества экземпляров.
@@ -1184,12 +1184,11 @@ Unit-тесты не должны зависеть от доступности �
 - Управление сетами.
 - Редактирование количества.
 - Добавление отдельных карт.
-- Импорт TopDecked.
 - Проверка целостности импортированных данных.
 
 Критерий готовности:
 
-Import a TopDecked collection, verify copy totals and add cards from a set
+Open an existing binder, verify copy totals and add cards from a set
 using collection search.
 
 ### Milestone 3 — Decks

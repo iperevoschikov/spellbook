@@ -3,10 +3,49 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { CollectionStore } from "../src/application/store";
+import { parseQuery } from "../src/application/query";
+import { SearchBox } from "../src/ui/SearchBox";
 import { SearchView } from "../src/ui/SearchView";
 import { Catalog } from "../src/application/catalog";
 import { sample } from "../scripts/sample";
 import type { CatalogCard } from "../src/domain/catalog";
+
+it("shows valid search examples and appends a collector number to the query", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const change = vi.fn();
+  try {
+    await act(async () =>
+      root.render(
+        <SearchBox value="s:dmu " onChange={change} sets={new Map()} />,
+      ),
+    );
+    const dialog = host.querySelector("dialog")!;
+    dialog.showModal = vi.fn();
+    dialog.close = vi.fn();
+    host.querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')!.click();
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    expect(change).not.toHaveBeenCalled();
+    const examples = Array.from(
+      dialog.querySelectorAll("dt code"),
+      (e) => e.textContent!,
+    );
+    expect(examples).toContain("s:dmu cn:107");
+    for (const example of examples)
+      expect(() => parseQuery(example)).not.toThrow();
+    await act(async () =>
+      dialog.querySelector<HTMLButtonElement>("dl + button")!.click(),
+    );
+    expect(dialog.close).toHaveBeenCalledOnce();
+    expect(change).toHaveBeenCalledWith("s:dmu cn:107");
+    expect(document.activeElement).toBe(host.querySelector("input"));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
 
 it("keeps image loading opt-in and uses the selected printing in both layouts", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

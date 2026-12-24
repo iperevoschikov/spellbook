@@ -102,15 +102,15 @@ Times exclude Vault I/O and React rendering.
 
 | Operation | Median (ms) | Max (ms) |
 | --- | ---: | ---: |
-| CSV parse | 28.52 | 37.38 |
-| CSV serialize | 40.54 | 46.67 |
-| Index including sort | 17.95 | 22.01 |
-| Edit quantity and update indexes | 2.57 | 4.01 |
-| `dragon` | 1.30 | 2.18 |
-| `dragon is:foil qty>=2` (no matches) | 0.41 | 0.58 |
-| All printings by name | 12.57 | 15.82 |
-| All printings by quantity | 15.61 | 18.23 |
-| Owned `s:x001 r:rare t:creature` | 0.13 | 3.46 |
+| CSV parse | 35.03 | 67.01 |
+| CSV serialize | 40.67 | 49.56 |
+| Index including sort | 17.71 | 23.05 |
+| Edit quantity and update indexes | 2.52 | 3.25 |
+| `dragon` | 1.21 | 2.14 |
+| `dragon is:foil qty>=2` (no matches) | 0.39 | 0.56 |
+| All printings by name | 12.72 | 13.35 |
+| All printings by quantity | 15.54 | 16.83 |
+| Owned `s:x001 r:rare t:creature` | 0.10 | 0.19 |
 
 The last row uses a prebuilt synthetic catalog of 110,000 entries. The
 previous implementation scanned all entries (1.47 ms median, 4.42 ms max).

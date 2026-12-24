@@ -7,11 +7,18 @@
   overflow-wrap: anywhere;
 }
 .spellbook input[type="search"] {
-  width: 100%;
+  min-width: 0;
+  flex: 1;
   font-size: var(--font-ui-medium);
 }
 .spellbook-search {
   position: relative;
+  display: flex;
+  gap: 6px;
+}
+.spellbook-search > button {
+  min-width: 36px;
+  font-weight: 600;
 }
 .spellbook-suggestions {
   position: absolute;
@@ -340,6 +347,50 @@
 }
 .spellbook-detail > div {
   padding: 16px;
+}
+.spellbook-help {
+  width: min(94vw, 540px);
+  line-height: 1.5;
+}
+.spellbook-help header {
+  position: sticky;
+  top: 0;
+  padding: 10px 0;
+  background: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-medium);
+}
+.spellbook-help > div {
+  padding-top: 0;
+}
+.spellbook-help h3 {
+  margin: 18px 0 6px;
+  font-size: var(--font-ui-medium);
+}
+.spellbook-help p {
+  margin: 6px 0;
+}
+.spellbook-help dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 16px;
+}
+.spellbook-help dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+.spellbook-help code {
+  color: var(--text-accent);
+  user-select: text;
+}
+@media (max-width: 440px) {
+  .spellbook-help dl {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .spellbook-help dd {
+    margin-bottom: 10px;
+  }
 }
 .spellbook-detail-body {
   display: flex;
