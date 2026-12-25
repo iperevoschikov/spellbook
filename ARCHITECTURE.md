@@ -111,6 +111,17 @@ Each board renders up to 50 rows per page. No counts are written to the note.
 
 ## Benchmark
 
+In simulated mobile panes in Chromium and WebKit, the first Table row
+for `dragon` without a catalog moved from y=313 to y=112 CSS pixels
+in a 240px-high pane. Table and Gallery showed results while focused at
+190, 240 and 340px heights. These checks simulate reduced space, not an
+actual iPhone keyboard.
+
+With the Obsidian workspace wrapper and both `--keyboard-height` and
+`--safe-area-inset-bottom` set to 292px, the simulated bottom gap dropped
+from 292px to 8px in WebKit and Chromium. With the keyboard closed, a
+34px safe area retained its full padding.
+
 `npm run benchmark`: deterministic 30,000 Scryfall IDs / 10,000 Oracle IDs / 41,765 finish results,
 one warmup and 15 samples per operation, Node 25.2.1 on macOS arm64.
 Times exclude Vault I/O and React rendering.

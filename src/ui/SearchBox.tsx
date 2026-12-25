@@ -116,6 +116,9 @@ export function SearchBox({
         type="search"
         autoFocus
         autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="none"
+        enterKeyHint="search"
         spellCheck={false}
         role="combobox"
         aria-label="Search collection"
@@ -127,12 +130,21 @@ export function SearchBox({
         placeholder="Card name, s:dmu cn:107"
         onBlur={() => setCaret(undefined)}
         onClick={(e) => refresh(e.currentTarget)}
-        onChange={(e) => {
-          onChange(e.target.value);
+        onInput={(e) => {
+          onChange(e.currentTarget.value);
           refresh(e.currentTarget);
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing) return;
+          if (
+            !open &&
+            e.key === "Enter" &&
+            e.currentTarget.closest(".is-mobile")
+          ) {
+            e.preventDefault();
+            e.currentTarget.blur();
+            return;
+          }
           if (
             !open ||
             !["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(e.key)

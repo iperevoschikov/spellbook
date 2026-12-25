@@ -11,6 +11,43 @@ import { Catalog } from "../src/application/catalog";
 import { sample } from "../scripts/sample";
 import type { CatalogCard } from "../src/domain/catalog";
 
+it("filters mobile results on input before blur, including composition events", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  host.className = "is-mobile";
+  const root = createRoot(host);
+  const store = new CollectionStore(async () => sample);
+  try {
+    await act(async () => root.render(<SearchView store={store} />));
+    const field = host.querySelector<HTMLInputElement>("input[type=search]")!;
+    field.focus();
+    for (const [text, count] of [
+      ["delver", 2],
+      ["thought", 4],
+      ["", 6],
+    ] as const) {
+      await act(async () => {
+        field.value = text;
+        field.dispatchEvent(
+          new InputEvent("input", { bubbles: true, isComposing: true }),
+        );
+      });
+      expect(document.activeElement).toBe(field);
+      expect(host.querySelectorAll("tbody tr")).toHaveLength(count);
+    }
+    await act(async () => {
+      field.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+      );
+    });
+    expect(document.activeElement).not.toBe(field);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("defaults decks to Table, copies shortages and updates filtered rows on edits", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const host = document.body.appendChild(document.createElement("div"));

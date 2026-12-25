@@ -77,8 +77,60 @@
 }
 .spellbook-scroll {
   container-type: inline-size;
+  min-height: 0;
   overflow: auto;
   flex: 1;
+}
+/* Obsidian already shrinks the workspace by the keyboard height. On iOS
+   the default view padding can reserve that same space a second time. */
+.is-mobile .workspace-leaf-content[data-type="spellbook-search"] .view-content {
+  padding-bottom: max(
+    8px,
+    max(var(--safe-area-inset-bottom, 0px), var(--size-4-8, 32px)) -
+      var(--keyboard-height, 0px)
+  );
+}
+.is-mobile .spellbook-collection {
+  container: binder / size;
+}
+.is-mobile .spellbook-search {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.is-mobile .spellbook input[type="search"] {
+  font-size: max(16px, var(--font-ui-medium));
+}
+.is-mobile .spellbook-suggestions {
+  position: static;
+  flex: 0 0 100%;
+  min-width: 0;
+  display: flex;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.is-mobile .spellbook-suggestions [role="option"] {
+  flex: none;
+}
+/* Obsidian resizes the pane when the software keyboard opens. */
+@container binder (max-height: 480px) {
+  .spellbook-collection:has(input[type="search"]:focus)
+    > .spellbook-controls:not(:has([role="status"])),
+  .spellbook-collection:has(input[type="search"]:focus)
+    > .spellbook-controls
+    > :not([role="status"]) {
+    display: none;
+  }
+  .spellbook-scroll:has(tr, article) {
+    display: flex;
+    flex-direction: column;
+  }
+  .spellbook-scroll:has(tr, article) > * {
+    flex: none;
+  }
+  .spellbook-scroll > .spellbook-catalog:not(:has([role="alert"])) {
+    order: 1;
+  }
 }
 .spellbook table {
   width: 100%;

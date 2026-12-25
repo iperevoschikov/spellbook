@@ -26,6 +26,8 @@
 - [x] 2.4.3 Suggest sets by name or code and filter by collector number, rarity, colors, identity, mana value, type, Oracle text and format.
 - [x] Share query parsing and result rendering, and benchmark owned searches against a prepared catalog.
 - [x] Add offline search syntax help with collector number examples and insertion.
+- [x] Keep search results visible while typing in short mobile panes.
+- [x] Remove duplicate keyboard space from the mobile binder view's bottom padding.
 
 ## 3. Decks — in progress
 

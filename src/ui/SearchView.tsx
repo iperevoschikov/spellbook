@@ -131,7 +131,7 @@ export function SearchView({
 
   const content = (
     <section
-      className="spellbook"
+      className="spellbook spellbook-collection"
       tabIndex={-1}
       ref={section}
       onFocus={(event) => {

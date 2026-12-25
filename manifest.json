@@ -1,7 +1,7 @@
 {
   "id": "mtg-spellbook",
   "name": "Spellbook",
-  "version": "0.5.1",
+  "version": "0.5.3",
   "minAppVersion": "1.7.2",
   "description": "Search and edit your Magic: The Gathering collection with offline card text and an optional image gallery.",
   "author": "Ivan Perevoschikov",

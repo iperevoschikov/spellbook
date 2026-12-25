@@ -1,7 +1,7 @@
 # Spellbook
 
 Search a physical Magic: The Gathering collection and edit quantities offline
-in Obsidian. Spellbook 0.5.1 shows each finish separately in **Table**
+in Obsidian. Spellbook 0.5.3 shows each finish separately in **Table**
 and **Gallery**. Use the lock to switch between reading and editing a binder.
 Basic search and editing work without an account, download or network.
 Unlock a binder and search the local Scryfall catalog to add new printings.
@@ -206,7 +206,7 @@ Root directory** and press **Apply**. This changes the lookup path only.
 Assign shortcuts under **Settings → Hotkeys**.
 
 To upgrade, replace the same three files and reload the plugin. Keep
-`data.json` and your binders. Version 0.5.1 reads existing binders and
+`data.json` and your binders. Version 0.5.3 reads existing binders and
 catalogs without migration. The old grouping preference is ignored.
 
 For iPhone, prepare a separate vault in the Obsidian iCloud Drive folder on
@@ -220,6 +220,14 @@ Test the ribbon and quantity controls in portrait mode. Keyboard autofocus
 depends on the mobile OS.
 
 ## Search
+
+On iPhone, type part of a known name without dismissing the keyboard.
+Check that the list extends down to the keyboard and scrolls to the last
+result. Dismiss and reopen the keyboard and check the bottom spacing again.
+Check that the first card appears as you type in Table and Gallery. Try
+`is:foil` and scroll the suggestions sideways. In short panes, sorting,
+editing and paging controls return when the search field loses focus.
+The keyboard Search key accepts an active suggestion or dismisses the keyboard.
 
 Combine a case-insensitive name fragment with one `s:CODE`, finish filters
 (`is:foil`, `is:etched`, `is:nonfoil`) and integer conditions such as
